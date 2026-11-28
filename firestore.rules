@@ -9,21 +9,23 @@ service cloud.firestore {
 
     // 🏪 عزل بيانات كل متجر تحت shops/{shopId} (Multi-Tenant)
     match /shops/{shopId} {
-      // السماح بقراءة/تحديث وثيقة المتجر الأساسية فقط إذا كان shopId صالحاً
-      allow read, write: if shopId.size() >= 3 && shopId.size() <= 64;
+      // قراءة المتجر الصالح متاحة للعرض، والكتابة للمسؤول المصرح له فقط
+      allow read: if shopId.size() >= 3 && shopId.size() <= 64;
+      allow write: if request.auth != null && shopId.size() >= 3 && shopId.size() <= 64;
 
-      // 📦 المنتجات: القراءة عامة للمتجر، والكتابة تتحقق من سلامة السعر والرصيد
+      // 📦 المنتجات: القراءة عامة للمتجر، والكتابة والحذف للمسؤول المصرح له فقط
       match /products/{productId} {
         allow read: if true;
-        allow create, update: if request.resource.data.keys().size() <= 60
+        allow create, update: if request.auth != null
+          && request.resource.data.keys().size() <= 60
           && (!('price' in request.resource.data) || (request.resource.data.price is number && request.resource.data.price >= 0))
           && (!('stock' in request.resource.data) || (request.resource.data.stock is number && request.resource.data.stock >= 0));
-        allow delete: if true;
+        allow delete: if request.auth != null;
       }
 
-      // 🛒 الطلبات: التحقق من صحة الحقول الأساسية ومنع القيم السالبة عند إنشاء الطلب
+      // 🛒 الطلبات: الزوار يمكنهم إنشاء طلب جديد فقط ببيانات سليمة، وأي قراءة/تعديل/حذف للمسؤول المصرح له فقط
       match /orders/{orderId} {
-        allow read: if true;
+        allow read: if request.auth != null;
         allow create: if request.resource.data.customerName is string
           && request.resource.data.customerName.size() >= 2
           && request.resource.data.customerName.size() <= 120
@@ -31,36 +33,44 @@ service cloud.firestore {
           && request.resource.data.phone1.size() >= 8
           && request.resource.data.grandTotal is number
           && request.resource.data.grandTotal >= 0
+          && (!('subtotal' in request.resource.data) || (request.resource.data.subtotal is number && request.resource.data.subtotal >= 0))
+          && (!('discountAmount' in request.resource.data) || (request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0))
+          && (!('deliveryFee' in request.resource.data) || (request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0))
+          && (!('status' in request.resource.data) || request.resource.data.status in ['new', 'pending'])
+          && !('posInvoiceNo' in request.resource.data)
           && request.resource.data.items is list
           && request.resource.data.items.size() >= 1
           && request.resource.data.items.size() <= 50;
-        allow update, delete: if true;
+        allow update, delete: if request.auth != null;
       }
 
-      // 🎟️ الكوبونات
+      // 🎟️ الكوبونات: القراءة للزوار عند الدفع، والتعديل والحذف للمسؤول المصرح له فقط
       match /coupons/{couponId} {
         allow read: if true;
-        allow create, update: if (!('value' in request.resource.data) || (request.resource.data.value is number && request.resource.data.value >= 0))
+        allow create, update: if request.auth != null
+          && (!('value' in request.resource.data) || (request.resource.data.value is number && request.resource.data.value >= 0))
           && (!('maxUses' in request.resource.data) || (request.resource.data.maxUses is number && request.resource.data.maxUses >= 0));
-        allow delete: if true;
+        allow delete: if request.auth != null;
       }
 
-      // ⚙️ الإعدادات والشحن والعدادات وآراء العملاء
+      // ⚙️ الإعدادات وآراء العملاء: القراءة للواجهة والكتابة للمسؤول المصرح له فقط
       match /settings/{settingId} {
-        allow read, write: if true;
+        allow read: if true;
+        allow write: if request.auth != null;
       }
 
       match /testimonials/{testiId} {
-        allow read, write: if true;
+        allow read: if true;
+        allow write: if request.auth != null;
       }
 
+      // 📊 البيانات الداخلية والسلات المتروكة: للمسؤول المصرح له فقط
       match /meta/{metaId} {
-        allow read, write: if true;
+        allow read, write: if request.auth != null;
       }
 
-      // 🛒 السلات المتروكة (Abandoned Carts)
       match /abandoned_carts/{cartId} {
-        allow read, write: if true;
+        allow read, write: if request.auth != null;
       }
     }
   }
