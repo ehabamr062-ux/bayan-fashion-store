@@ -1418,10 +1418,13 @@
           const normCode = normalizeArSearch(`${p.code || ''} ${p.barcode || ''}`);
           const normCat = normalizeArSearch(p.category || '');
           let score = 0;
+          const escQ = normQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const wordMatchRe = new RegExp(`(?:^|\\s)${escQ}(?:\\s|$)`);
           if (normName === normQ || normCode.trim() === normQ) score += 1000;
+          else if (wordMatchRe.test(normName)) score += 900;
           else if (normName.startsWith(normQ)) score += 600;
           else if (normName.includes(normQ)) score += 350;
-          if (normCode.includes(normQ)) score += 450;
+          if (normCode.includes(normQ)) score += (normQ.length >= 4 ? 450 : 80);
           for (const tok of tokens) {
             if (normName.startsWith(tok)) score += 140;
             else if (normName.includes(tok)) score += 90;
