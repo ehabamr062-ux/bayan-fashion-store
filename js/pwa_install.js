@@ -249,7 +249,8 @@
         style.textContent = `
             #bayanQuickScrollDock {
                 position: fixed;
-                left: 14px;
+                right: 14px;
+                left: auto;
                 bottom: 84px;
                 z-index: 9985;
                 display: flex;
@@ -295,7 +296,8 @@
             }
             @media (max-width: 640px) {
                 #bayanQuickScrollDock {
-                    left: 10px;
+                    right: 10px;
+                    left: auto;
                     bottom: 88px;
                     gap: 7px;
                 }
