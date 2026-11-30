@@ -241,10 +241,134 @@
         ensureInstallButtonsVisibility();
     });
 
+    function initQuickScrollDock() {
+        if (document.getElementById('bayanQuickScrollDock')) return;
+
+        const style = document.createElement('style');
+        style.id = 'bayanQuickScrollDockStyle';
+        style.textContent = `
+            #bayanQuickScrollDock {
+                position: fixed;
+                left: 14px;
+                bottom: 84px;
+                z-index: 9985;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                opacity: 0;
+                pointer-events: none;
+                transform: translateY(8px);
+                transition: opacity 0.22s ease, transform 0.22s ease;
+            }
+            #bayanQuickScrollDock.visible {
+                opacity: 1;
+                pointer-events: auto;
+                transform: translateY(0);
+            }
+            .bayan-qscroll-btn {
+                width: 42px;
+                height: 42px;
+                border-radius: 50%;
+                border: 1.5px solid rgba(255, 255, 255, 0.35);
+                background: rgba(15, 23, 42, 0.82);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+                color: #ffffff;
+                font-size: 1.05rem;
+                font-weight: 900;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
+                transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+                padding: 0;
+                line-height: 1;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .bayan-qscroll-btn:hover {
+                background: #059669;
+                transform: scale(1.08);
+            }
+            .bayan-qscroll-btn:active {
+                transform: scale(0.94);
+            }
+            @media (max-width: 640px) {
+                #bayanQuickScrollDock {
+                    left: 10px;
+                    bottom: 88px;
+                    gap: 7px;
+                }
+                .bayan-qscroll-btn {
+                    width: 39px;
+                    height: 39px;
+                    font-size: 0.98rem;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        const dock = document.createElement('div');
+        dock.id = 'bayanQuickScrollDock';
+        dock.setAttribute('aria-label', 'التنقل السريع في الصفحة');
+
+        const btnUp = document.createElement('button');
+        btnUp.type = 'button';
+        btnUp.className = 'bayan-qscroll-btn';
+        btnUp.title = 'الصعود لأعلى الصفحة';
+        btnUp.setAttribute('aria-label', 'الصعود لأعلى الصفحة');
+        btnUp.innerHTML = '▲';
+        btnUp.onclick = () => {
+            try {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (_) {
+                window.scrollTo(0, 0);
+            }
+        };
+
+        const btnDown = document.createElement('button');
+        btnDown.type = 'button';
+        btnDown.className = 'bayan-qscroll-btn';
+        btnDown.title = 'النزول لأسفل الصفحة';
+        btnDown.setAttribute('aria-label', 'النزول لأسفل الصفحة');
+        btnDown.innerHTML = '▼';
+        btnDown.onclick = () => {
+            const targetTop = Math.max(
+                document.body ? document.body.scrollHeight : 0,
+                document.documentElement ? document.documentElement.scrollHeight : 0
+            );
+            try {
+                window.scrollTo({ top: targetTop, behavior: 'smooth' });
+            } catch (_) {
+                window.scrollTo(0, targetTop);
+            }
+        };
+
+        dock.appendChild(btnUp);
+        dock.appendChild(btnDown);
+        document.body.appendChild(dock);
+
+        const syncVisibility = () => {
+            const docH = Math.max(
+                document.body ? document.body.scrollHeight : 0,
+                document.documentElement ? document.documentElement.scrollHeight : 0
+            );
+            const winH = window.innerHeight || 0;
+            const canScroll = docH > winH + 140;
+            dock.classList.toggle('visible', canScroll);
+        };
+
+        window.addEventListener('scroll', syncVisibility, { passive: true });
+        window.addEventListener('resize', syncVisibility, { passive: true });
+        setTimeout(syncVisibility, 400);
+        setTimeout(syncVisibility, 1500);
+    }
+
     function initPwaManager() {
         updateDynamicManifest();
         registerServiceWorker();
         injectInstallUI();
+        initQuickScrollDock();
     }
 
     if (document.readyState === 'loading') {
