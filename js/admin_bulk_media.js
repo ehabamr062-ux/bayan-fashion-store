@@ -1,7 +1,7 @@
 /**
  * =========================================================================
  * ⚡ استوديو الصور الجماعي + اللصق الذكي بالألوان (Gemini Paste) + فهرس فوري
- *    Bayan Store Merchant Admin - Bulk Studio & Smart Color Paste (v5.6.9)
+ *    Bayan Store Merchant Admin - Bulk Studio & Smart Color Paste (v5.7.0)
  * =========================================================================
  */
 (function (root) {
@@ -855,6 +855,71 @@
         };
     }
 
+    function shrinkDataUrl(dataUrl, maxW, quality) {
+        return new Promise((resolve) => {
+            if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) { resolve(dataUrl); return; }
+            let settled = false;
+            const finish = (v) => { if (!settled) { settled = true; clearTimeout(t); resolve(v); } };
+            const t = setTimeout(() => finish(dataUrl), 4000);
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const canvas = document.createElement('canvas');
+                    let w = img.naturalWidth || img.width || 1;
+                    let h = img.naturalHeight || img.height || 1;
+                    if (w > maxW) {
+                        h = Math.max(1, Math.round((maxW / w) * h));
+                        w = maxW;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    let out = canvas.toDataURL('image/webp', quality);
+                    if (!out || !out.startsWith('data:image/webp')) out = canvas.toDataURL('image/jpeg', quality);
+                    finish(out || dataUrl);
+                } catch (_) {
+                    finish(dataUrl);
+                }
+            };
+            img.onerror = () => finish(dataUrl);
+            img.src = dataUrl;
+        });
+    }
+
+    async function ensureMediaPayloadWithinLimit(prod, merged) {
+        const MAX_BYTES = 880000;
+        const measure = (obj) => {
+            try { return JSON.stringify(obj).length; } catch (_) { return 0; }
+        };
+        if (measure({ ...prod, ...merged }) <= MAX_BYTES) return merged;
+
+        const out = {
+            ...merged,
+            images: Array.isArray(merged.images) ? [...merged.images] : [],
+            colorImages: (merged.colorImages && typeof merged.colorImages === 'object') ? { ...merged.colorImages } : {}
+        };
+        const passes = [
+            { maxW: 460, quality: 0.56 },
+            { maxW: 360, quality: 0.46 },
+            { maxW: 280, quality: 0.38 }
+        ];
+        for (const p of passes) {
+            const cache = new Map();
+            const shrink = async (src) => {
+                if (!src || typeof src !== 'string' || !src.startsWith('data:image/')) return src;
+                if (cache.has(src)) return cache.get(src);
+                const res = await shrinkDataUrl(src, p.maxW, p.quality);
+                cache.set(src, res);
+                return res;
+            };
+            for (let i = 0; i < out.images.length; i++) out.images[i] = await shrink(out.images[i]);
+            out.image = out.images[0] || await shrink(out.image);
+            for (const k of Object.keys(out.colorImages)) out.colorImages[k] = await shrink(out.colorImages[k]);
+            if (measure({ ...prod, ...out }) <= MAX_BYTES) break;
+        }
+        return out;
+    }
+
     function buildCompactColorOptionsHtml(prod, selectedColor) {
         const prodColors = extractProductColors(prod);
         const list = prodColors.length ? Array.from(new Set([...prodColors, ...CORE_COLORS_LIST])) : CORE_COLORS_LIST;
@@ -1207,7 +1272,8 @@
                     if (statusEl) {
                         statusEl.textContent = `☁️ جاري رفع منتج «${prod.name || pid}» للسحابة...`;
                     }
-                    const merged = mergeProductMedia(prod, processedEntries, opts.mode);
+                    const rawMerged = mergeProductMedia(prod, processedEntries, opts.mode);
+                    const merged = await ensureMediaPayloadWithinLimit(prod, rawMerged);
                     await withTimeout(
                         db.collection('products').doc(prod.firestoreId).set(merged, { merge: true }),
                         25000,
@@ -1222,6 +1288,9 @@
 
             if (modifiedProds.length) {
                 await updateChangedProductsInIdb(modifiedProds);
+                if (root.BayanAdminVisibility && typeof root.BayanAdminVisibility.bumpCatalogVersionInCloud === 'function') {
+                    root.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                }
             }
             if (typeof root.filterAdminProducts === 'function') root.filterAdminProducts();
             if (typeof root.updateProductsStats === 'function') root.updateProductsStats();
@@ -1575,7 +1644,8 @@
             }
 
             if (statusEl) statusEl.textContent = `☁️ جاري حفظ الموديل «${prod.name}» بكل ألوانه في السحابة...`;
-            const merged = mergeProductMedia(prod, processedEntries, opts.mode);
+            const rawMerged = mergeProductMedia(prod, processedEntries, opts.mode);
+            const merged = await ensureMediaPayloadWithinLimit(prod, rawMerged);
             await withTimeout(
                 db.collection('products').doc(prod.firestoreId).set(merged, { merge: true }),
                 25000,
@@ -1630,7 +1700,7 @@
                 <div style="background:#ffffff;border-radius:22px;width:96vw;max-width:1160px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 60px rgba(0,0,0,0.45);">
                     <div style="padding:14px 20px;background:linear-gradient(135deg,#0f172a,#047857);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                         <div>
-                            <div style="font-size:1.12rem;font-weight:900;">⚡ استوديو الصور واللصق السريع بالألوان (v5.6.9)</div>
+                            <div style="font-size:1.12rem;font-weight:900;">⚡ استوديو الصور واللصق السريع بالألوان (v5.7.0)</div>
                             <div style="font-size:0.8rem;opacity:0.9;">اسحب أي صورة من Gemini للمربع الأزرق أو اضغط <code>Ctrl+V</code> — الفرز باللون والحفظ في ثوانٍ!</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
