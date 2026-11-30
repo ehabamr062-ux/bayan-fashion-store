@@ -430,7 +430,7 @@
         return null;
     }
 
-    function parseFilenameInfo(filename, productsList) {
+    function parseFilenameInfo(filename, productsList, relativePath = '') {
         const rawBase = String(filename || '')
             .replace(/\.[^.]+$/, '')
             .replace(/\s*\(\d+\)\s*$/, '')
@@ -438,6 +438,50 @@
             .trim();
 
         const normalizedFull = normalizeText(rawBase).replace(/[_|\-/]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+        // 📁 0. أولوية ذكية لقراءة رقم/اسم الموديل من المجلد الأب عند رفع مجلد كامل (مثل: صور الموديلات/503/ابيض.jpg)
+        const relSegments = String(relativePath || '').split(/[\\/]+/).map(s => s.trim()).filter(Boolean);
+        if (relSegments.length >= 2) {
+            const folderSegments = relSegments.slice(0, -1).reverse();
+            for (const seg of folderSegments) {
+                const folderMatch = findBestProductMatch(seg, productsList);
+                if (folderMatch) {
+                    const prodColors = extractProductColors(folderMatch);
+                    const normPunct = (s) => normalizeText(s).replace(/[*_|\-/]+/g, ' ').replace(/\s+/g, ' ').trim();
+                    const fileToken = normalizedFull.replace(/\s+\d{1,2}$/, '').trim() || normalizedFull;
+                    let folderFileColor = '';
+
+                    // مطابقة دقيقة مع ألوان الصنف أولاً ثم قاموس الألوان
+                    const exactProdCol = prodColors.find(c => normPunct(c) === normalizedFull || normPunct(c) === fileToken);
+                    if (exactProdCol) {
+                        folderFileColor = exactProdCol;
+                    } else if (KNOWN_COLOR_ALIASES[fileToken]) {
+                        const canon = KNOWN_COLOR_ALIASES[fileToken];
+                        folderFileColor = prodColors.find(c => normalizeText(c) === normalizeText(canon)) || canon;
+                    } else {
+                        const sortedAliases = Object.keys(KNOWN_COLOR_ALIASES).sort((a, b) => b.length - a.length);
+                        for (const alias of sortedAliases) {
+                            const normAlias = normalizeText(alias);
+                            if (fileToken === normAlias || fileToken.endsWith(' ' + normAlias) || fileToken.startsWith(normAlias + ' ')) {
+                                const canon = KNOWN_COLOR_ALIASES[alias];
+                                folderFileColor = prodColors.find(c => normalizeText(c) === normalizeText(canon)) || canon;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!folderFileColor && fileToken && !/^\d+$/.test(fileToken)) {
+                        folderFileColor = rawBase;
+                    }
+
+                    return {
+                        matchedProduct: folderMatch,
+                        matchedColor: folderFileColor || '',
+                        productQuery: seg
+                    };
+                }
+            }
+        }
 
         const directMatch = findBestProductMatch(rawBase, productsList) || findBestProductMatch(normalizedFull, productsList);
         if (directMatch) {
@@ -782,7 +826,7 @@
 
         for (const entry of ordered) {
             if (!entry || !entry.dataUrl) continue;
-            if (nextImages.length < 6) {
+            if (nextImages.length < 12) {
                 if (!entry.color && mode === 'replace' && nextImages.length > 0 && ordered[0] === entry) {
                     nextImages.unshift(entry.dataUrl);
                 } else {
@@ -800,7 +844,7 @@
         if (!nextImages.length && existingImages.length) {
             nextImages = existingImages;
         }
-        nextImages = nextImages.slice(0, 6);
+        nextImages = nextImages.slice(0, 12);
 
         return {
             image: nextImages[0] || '',
@@ -1002,16 +1046,21 @@
     }
 
     function handleLocalFilesSelected(fileList) {
-        const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+        const files = Array.from(fileList || []).filter(f => f && ((f.type && f.type.startsWith('image/')) || /\.(jpg|jpeg|png|webp|gif)$/i.test(f.name || '')));
         if (!files.length) return;
         const products = getProductsList();
 
         for (const f of files) {
-            const parsed = parseFilenameInfo(f.name, products);
+            const relPath = f.webkitRelativePath || f.relativePath || '';
+            const parsed = parseFilenameInfo(f.name, products, relPath);
+            const relParts = relPath ? relPath.split(/[\\/]+/).filter(Boolean) : [];
+            const displayLabel = relParts.length >= 2
+                ? `${relParts[relParts.length - 2]} / ${f.name}`
+                : f.name;
             const previewUrl = URL.createObjectURL(f);
             bulkState.items.push({
                 uid: nextRowUid++,
-                label: f.name,
+                label: displayLabel,
                 source: f,
                 previewUrl,
                 productId: parsed.matchedProduct ? (parsed.matchedProduct.firestoreId || parsed.matchedProduct.id) : '',
@@ -1659,9 +1708,13 @@
                                     <span>✨ تفريغ الخلفية بالـ AI (للصور غير البيضاء فقط)</span>
                                 </label>
                                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                                    <label class="btn-primary-action" style="flex:1;justify-content:center;background:#059669;border-color:#047857;padding:8px 12px;font-size:0.82rem;cursor:pointer;margin:0;">
-                                        <span>📸 اختيار صور من الجهاز</span>
+                                    <label class="btn-primary-action" style="flex:1;justify-content:center;background:#059669;border-color:#047857;padding:8px 10px;font-size:0.8rem;cursor:pointer;margin:0;white-space:nowrap;">
+                                        <span>📸 اختيار صور</span>
                                         <input type="file" id="bmLocalFilesInp" accept="image/*" multiple style="display:none;" onchange="window.BayanBulkMedia.onFilesPicked(event)">
+                                    </label>
+                                    <label class="btn-primary-action" style="flex:1;justify-content:center;background:#0284c7;border-color:#0369a1;padding:8px 10px;font-size:0.8rem;cursor:pointer;margin:0;white-space:nowrap;" title="اختيار مجلد الموديلات بالكامل ليتم ربط كل مجلد بالصنف والألوان تلقائياً">
+                                        <span>📂 اختيار مجلد كامل</span>
+                                        <input type="file" id="bmLocalFolderInp" webkitdirectory directory multiple style="display:none;" onchange="window.BayanBulkMedia.onFilesPicked(event)">
                                     </label>
                                     <button type="button" onclick="window.BayanBulkMedia.clearList()" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;font-weight:800;font-size:0.78rem;cursor:pointer;">تفريغ</button>
                                 </div>
