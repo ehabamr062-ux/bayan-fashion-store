@@ -5433,8 +5433,17 @@
 
             const visibleList = _lastFilteredProducts.slice(0, limit);
             const remainingCount = Math.max(0, _lastFilteredProducts.length - visibleList.length);
+            const trashBannerHtml = (activeProductQuickChip === 'trashed' && adminTrashedProductsList.length > 0) ? `
+                <div style="grid-column: 1/-1; background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                    <div style="font-size: 0.86rem; font-weight: 800; color: #991b1b;">
+                        🗑️ سلة محذوفات المنتجات تحتوي على <strong>${adminTrashedProductsList.length}</strong> موديل محذوف.
+                    </div>
+                    <button type="button" onclick="emptyProductsTrashBin()" style="background: #dc2626; color: #fff; border: none; padding: 8px 16px; border-radius: 10px; font-weight: 900; font-size: 0.82rem; cursor: pointer; font-family: inherit;">
+                        🔥 إفراغ سلة المحذوفات نهائياً
+                    </button>
+                </div>` : '';
 
-            container.innerHTML = visibleList.map(p => {
+            container.innerHTML = trashBannerHtml + visibleList.map(p => {
                 const docKey = escapeAdminHtml(resolveAdminDocKey(p));
                 const img = p.image || (Array.isArray(p.images) && p.images[0]) || fallbackImg;
                 const snap = hasVis
@@ -5568,6 +5577,29 @@
                         📋 عرض الكل دفعة واحدة (${_lastFilteredProducts.length})
                     </button>
                 </div>` : '');
+        }
+
+        async function emptyProductsTrashBin() {
+            const count = Array.isArray(adminTrashedProductsList) ? adminTrashedProductsList.length : 0;
+            if (!count) return;
+            if (!confirm(`⚠️ سيتم حذف (${count}) موديل من سلة المحذوفات نهائياً من السحابة ولن يمكن استرجاعها.\nهل أنت متأكد؟`)) return;
+            const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
+            if (!db) return alert('⚠️ تعذر الاتصال بالسحابة.');
+            try {
+                const keys = adminTrashedProductsList.map(p => resolveAdminDocKey(p)).filter(Boolean);
+                for (let i = 0; i < keys.length; i += 400) {
+                    const batch = db.batch();
+                    keys.slice(i, i + 400).forEach(k => batch.delete(db.collection('products').doc(k)));
+                    await batch.commit();
+                }
+                adminTrashedProductsList = [];
+                if (typeof updateProductsStats === 'function') updateProductsStats();
+                if (typeof filterAdminProducts === 'function') filterAdminProducts(false);
+                if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                if (typeof showFastSaveToast === 'function') showFastSaveToast(`🗑️ تم إفراغ سلة المحذوفات نهائياً (${keys.length} موديل)!`);
+            } catch (e) {
+                alert('⚠️ حدث خطأ أثناء إفراغ سلة المحذوفات: ' + (e && e.message ? e.message : e));
+            }
         }
 
         // تبديل حالة التوفر بضغطة زر
@@ -7096,7 +7128,12 @@
                 return;
             }
 
-            db.collection('orders').orderBy('createdAt', 'desc').limit(200).onSnapshot(snapshot => {
+            if (window._bayanAdminOrdersUnsub) {
+                try { window._bayanAdminOrdersUnsub(); } catch (_) { }
+                window._bayanAdminOrdersUnsub = null;
+            }
+            const ordersLimit = window._adminOrdersFetchLimit || 200;
+            window._bayanAdminOrdersUnsub = db.collection('orders').orderBy('createdAt', 'desc').limit(ordersLimit).onSnapshot(snapshot => {
                 const hadOrdersBefore = !isInitialOrdersLoad;
                 let newIncomingOrder = null;
 
@@ -7158,9 +7195,33 @@
                 updateHomeDashboardStats();
                 window.getBayanOrders = () => adminOrdersList;
                 window.dispatchEvent(new CustomEvent('bayan:orders-updated'));
+
+                // زر تحميل طلبات أقدم عند بلوغ الحد الحالي
+                const ordersTab = document.getElementById('tabPanelOrders');
+                if (ordersTab) {
+                    let wrap = document.getElementById('adminOrdersLoadOlderWrap');
+                    if (snapshot.size >= ordersLimit) {
+                        if (!wrap) {
+                            wrap = document.createElement('div');
+                            wrap.id = 'adminOrdersLoadOlderWrap';
+                            wrap.style.cssText = 'text-align:center; padding:16px 0;';
+                            ordersTab.appendChild(wrap);
+                        }
+                        wrap.innerHTML = `<button type="button" onclick="loadOlderAdminOrders()" class="btn-primary-action" style="background:#0f172a; border-color:#0f172a; padding:10px 24px; font-weight:900;">📜 تحميل طلبات أقدم (+200) — المعروض حالياً: ${snapshot.size}</button>`;
+                        wrap.style.display = 'block';
+                    } else if (wrap) {
+                        wrap.style.display = 'none';
+                    }
+                }
             }, err => {
                 console.warn("Orders listener note:", err);
             });
+        }
+
+        function loadOlderAdminOrders() {
+            window._adminOrdersFetchLimit = (window._adminOrdersFetchLimit || 200) + 200;
+            if (typeof showFastSaveToast === 'function') showFastSaveToast(`⏳ جاري تحميل حتى ${window._adminOrdersFetchLimit} طلب...`);
+            listenToOrdersLive();
         }
 
         let activeOrderQuickChip = 'all';
