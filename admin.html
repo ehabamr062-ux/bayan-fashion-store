@@ -10,12 +10,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.6.8">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.6.9">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.6.8">
+    <meta name="app-version" content="5.6.9">
     <meta name="robots" content="noindex, nofollow">
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.6.8</title>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.6.9</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1712,7 +1712,7 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.6.6</span>
+                    title="إصدار لوحة التحكم الحالي">v5.6.9</span>
                 <button type="button" id="adminAudioToggleBtn" class="btn-header-link" onclick="toggleOrderAlertSound()"
                     title="تفعيل أو كتم جرس تنبيه الطلبات الجديدة"
                     style="display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:8px 15px; border-radius:12px; border:1px solid #b45309; background:linear-gradient(135deg, #f59e0b, #d97706); color:#ffffff; font-weight:800; font-size:0.85rem; white-space:nowrap; box-shadow:0 3px 10px rgba(217,119,6,0.35); cursor:pointer; transition:all 0.2s;">
@@ -3705,13 +3705,13 @@
     <!-- سكريبتات Firebase السحابية -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="js/firebase_config.js?v=5.6.8"></script>
-    <script src="js/pwa_install.js?v=5.6.8"></script>
-    <script src="js/admin_categories.js?v=5.6.8"></script>
-    <script src="js/admin_media_tools.js?v=5.6.8"></script>
-    <script src="js/admin_bulk_media.js?v=5.6.8"></script>
-    <script src="js/admin_visibility.js?v=5.6.8"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.6.8"></script>
+    <script src="js/firebase_config.js?v=5.6.9"></script>
+    <script src="js/pwa_install.js?v=5.6.9"></script>
+    <script src="js/admin_categories.js?v=5.6.9"></script>
+    <script src="js/admin_media_tools.js?v=5.6.9"></script>
+    <script src="js/admin_bulk_media.js?v=5.6.9"></script>
+    <script src="js/admin_visibility.js?v=5.6.9"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.6.9"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -6070,8 +6070,8 @@
             `).join('');
         }
 
-        // ضغط الصور الذكي التلقائي (WebP/JPEG ~30-45KB) لحماية الـ 1 جيجا المجانية في Firebase
-        function compressImageDataUrl(rawDataUrl, maxW = 640, quality = 0.72) {
+        // ضغط الصور الذكي التلقائي (WebP/JPEG ~25-40KB) لحماية حد 1MB للمستند ومساحة Firebase
+        function compressImageDataUrl(rawDataUrl, maxW = 540, quality = 0.65) {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = function () {
@@ -6097,6 +6097,45 @@
             });
         }
 
+        // حماية حجم مستند المنتج قبل الإرسال لـ Firestore حتى لا يتجاوز حد 1MB (1,048,576 بايت)
+        async function ensureFirestorePayloadWithinLimit(prodData) {
+            const MAX_BYTES = 880000;
+            const clone = {
+                ...prodData,
+                images: Array.isArray(prodData.images) ? [...prodData.images] : [],
+                colorImages: (prodData.colorImages && typeof prodData.colorImages === 'object') ? { ...prodData.colorImages } : {}
+            };
+            const measure = (obj) => {
+                try { return JSON.stringify(obj).length; } catch (_) { return 0; }
+            };
+            if (measure(clone) <= MAX_BYTES) return clone;
+
+            const passes = [
+                { maxW: 460, quality: 0.56 },
+                { maxW: 360, quality: 0.46 },
+                { maxW: 280, quality: 0.38 }
+            ];
+            for (const pass of passes) {
+                const cache = new Map();
+                const shrink = async (src) => {
+                    if (!src || typeof src !== 'string' || !src.startsWith('data:image/')) return src;
+                    if (cache.has(src)) return cache.get(src);
+                    const res = await compressImageDataUrl(src, pass.maxW, pass.quality);
+                    cache.set(src, res);
+                    return res;
+                };
+                for (let i = 0; i < clone.images.length; i++) {
+                    clone.images[i] = await shrink(clone.images[i]);
+                }
+                if (clone.image) clone.image = clone.images[0] || await shrink(clone.image);
+                for (const colKey of Object.keys(clone.colorImages)) {
+                    clone.colorImages[colKey] = await shrink(clone.colorImages[colKey]);
+                }
+                if (measure(clone) <= MAX_BYTES) break;
+            }
+            return clone;
+        }
+
         // إدارة ورفع الصور المتعددة بضغط فائق وسريع
         function handleMultipleImagesUpload(e) {
             const files = Array.from(e.target?.files || e.files || []);
@@ -6107,7 +6146,7 @@
             files.forEach(file => {
                 const reader = new FileReader();
                 reader.onload = async function (evt) {
-                    const compressed = await compressImageDataUrl(evt.target.result, 640, 0.72);
+                    const compressed = await compressImageDataUrl(evt.target.result, 540, 0.65);
                     totalKb += Math.round((compressed.length * 3) / 4 / 1024);
                     if (uploadedImagesList.length < 12) {
                         uploadedImagesList.push(compressed);
@@ -6428,25 +6467,27 @@
                 if (typeof filterAdminProducts === 'function') filterAdminProducts();
                 if (typeof showFastSaveToast === 'function') showFastSaveToast(docId ? "⚡ تم حفظ التعديلات فوراً!" : "⚡ تم إضافة ونشر الموديل بنجاح!");
 
-                // المزامنة السحابية في الخلفية
-                if (docId) {
-                    db.collection('products').doc(docId).set(prodData, { merge: true }).then(() => {
-                        db.collection('products').doc(docId).update({ variantsStock: prodData.variantsStock }).catch(() => { });
-                        if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
-                    }).catch(err => {
-                        console.error("Cloud update error:", err);
-                        alert("⚠️ تعذر المزامنة السحابية: " + err.message);
-                    });
-                } else {
-                    db.collection('products').add(prodData).then(docRef => {
-                        const tempItem = adminProductsList.find(p => p.id === tempGeneratedId);
-                        if (tempItem) tempItem.firestoreId = docRef.id;
-                        if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
-                    }).catch(err => {
-                        console.error("Cloud add error:", err);
-                        alert("⚠️ تعذر المزامنة السحابية: " + err.message);
-                    });
-                }
+                // المزامنة السحابية في الخلفية (مع حماية حد 1MB للمستند)
+                ensureFirestorePayloadWithinLimit(prodData).then(safeProdData => {
+                    if (docId) {
+                        db.collection('products').doc(docId).set(safeProdData, { merge: true }).then(() => {
+                            db.collection('products').doc(docId).update({ variantsStock: safeProdData.variantsStock }).catch(() => { });
+                            if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                        }).catch(err => {
+                            console.error("Cloud update error:", err);
+                            alert("⚠️ تعذر المزامنة السحابية: " + err.message);
+                        });
+                    } else {
+                        db.collection('products').add(safeProdData).then(docRef => {
+                            const tempItem = adminProductsList.find(p => p.id === tempGeneratedId);
+                            if (tempItem) tempItem.firestoreId = docRef.id;
+                            if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                        }).catch(err => {
+                            console.error("Cloud add error:", err);
+                            alert("⚠️ تعذر المزامنة السحابية: " + err.message);
+                        });
+                    }
+                });
 
                 if (keepOpen) {
                     // نبقي القسم والمقاسات كما هي، ونفرغ الحقول المتغيرة فقط لإدخال القطعة التالية فوراً
