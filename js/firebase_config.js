@@ -76,6 +76,27 @@ const TENANT_SCOPED_COLLECTIONS = new Set(['products', 'orders', 'coupons', 'set
 let rawBayanDb = null;
 let bayanDb = null;
 let isFirebaseInitialized = false;
+let _bayanRecoverySeq = 0;
+
+function isFirestoreTerminatedError(err) {
+    const msg = String((err && (err.message || err.code || err)) || '').toLowerCase();
+    return msg.includes('already been terminated') || msg.includes('client has been terminated');
+}
+
+function recoverBayanDb() {
+    if (typeof firebase === 'undefined') return getBayanDb();
+    try {
+        _bayanRecoverySeq += 1;
+        const appName = `bayan_live_${Date.now()}_${_bayanRecoverySeq}`;
+        const freshApp = firebase.initializeApp(BAYAN_FIREBASE_CONFIG, appName);
+        rawBayanDb = freshApp.firestore();
+        isFirebaseInitialized = true;
+        console.warn(`🔄 تم إعادة إحياء اتصال Firestore تلقائياً بنجاح (${appName}).`);
+    } catch (e) {
+        console.warn("⚠️ تعذر إعادة إحياء اتصال Firestore:", e);
+    }
+    return getBayanDb();
+}
 
 function getRawBayanDb() {
     if (rawBayanDb) return rawBayanDb;
@@ -88,8 +109,12 @@ function getRawBayanDb() {
             isFirebaseInitialized = true;
             console.log(`✅ تم الاتصال بقاعدة بيانات بيان السحابية بنجاح (Firestore Live | Shop: ${getActiveShopId()})`);
 
-            // ⚡ تفعيل محرك IndexedDB المحلي التلقائي لفايربيس (Offline Persistence & Instant Speed)
-            rawBayanDb.enablePersistence({ synchronizeTabs: true }).then(() => {
+            // ⚡ تفعيل محرك IndexedDB المحلي مع تجنب synchronizeTabs على iOS لمنع terminated client
+            const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+            const isIOS = /iPad|iPhone|iPod/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            const persistenceOpts = isIOS ? { synchronizeTabs: false } : { synchronizeTabs: true };
+
+            rawBayanDb.enablePersistence(persistenceOpts).then(() => {
                 console.log("⚡ تم تفعيل قاعدة بيانات IndexedDB المحلية لـ Firestore بنجاح فائق للسرعة والأوفلاين!");
             }).catch((err) => {
                 if (err.code === 'failed-precondition') {
@@ -119,22 +144,29 @@ function getBayanDb() {
     const raw = getRawBayanDb();
     if (!raw) return null;
 
-    // 🔒 تغليف ذكي يوجّه كافة مجموعات المتجر تلقائياً تحت shops/{shopId}/{collection}
-    bayanDb = new Proxy(raw, {
-        get(target, prop) {
+    // 🔒 تغليف ذكي يوجّه كافة مجموعات المتجر تلقائياً تحت shops/{shopId}/{collection} ويقرأ أحدث rawBayanDb بعد أي إعادة إحياء
+    bayanDb = new Proxy({}, {
+        get(_, prop) {
+            const liveTarget = getRawBayanDb();
+            if (!liveTarget) return undefined;
             if (prop === 'collection') {
                 return function (colName) {
                     if (TENANT_SCOPED_COLLECTIONS.has(colName)) {
-                        return target.collection('shops').doc(getActiveShopId()).collection(colName);
+                        return liveTarget.collection('shops').doc(getActiveShopId()).collection(colName);
                     }
-                    return target.collection(colName);
+                    return liveTarget.collection(colName);
                 };
             }
-            const val = target[prop];
-            return typeof val === 'function' ? val.bind(target) : val;
+            const val = liveTarget[prop];
+            return typeof val === 'function' ? val.bind(liveTarget) : val;
         }
     });
     return bayanDb;
+}
+
+if (typeof window !== 'undefined') {
+    window.recoverBayanDb = recoverBayanDb;
+    window.isFirestoreTerminatedError = isFirestoreTerminatedError;
 }
 
 function isCustomDomainMapped() {
