@@ -2251,6 +2251,12 @@
                         <span id="chipCountProdFrozen" class="filter-counter-badge"
                             style="background: #e0f2fe; color: #0369a1;">0</span>
                     </button>
+                    <button type="button" class="admin-chip-btn" data-prod-chip="trashed"
+                        onclick="setProductQuickChip('trashed', this)" style="color: #b91c1c;">
+                        <span>🗑️ سلة المحذوفات</span>
+                        <span id="chipCountProdTrashed" class="filter-counter-badge"
+                            style="background: #fee2e2; color: #b91c1c;">0</span>
+                    </button>
                 </div>
             </div>
 
@@ -3711,6 +3717,7 @@
     <script>
         // المتغيرات العامة
         let adminProductsList = [];
+        let adminTrashedProductsList = [];
         window.getBayanAdminProducts = () => adminProductsList;
         let adminOrdersList = [];
         let uploadedBase64Image = '';
@@ -4921,7 +4928,8 @@
             if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.getAllProducts === 'function') {
                 BayanIDB.getAllProducts().then(idbProds => {
                     if (Array.isArray(idbProds) && idbProds.length > 0 && adminProductsList.length === 0) {
-                        adminProductsList = idbProds;
+                        adminTrashedProductsList = idbProds.filter(p => p && p.isDeleted === true);
+                        adminProductsList = idbProds.filter(p => p && p.isDeleted !== true);
                         updateProductsStats();
                         filterAdminProducts();
                         updateHomeDashboardStats();
@@ -4955,9 +4963,9 @@
             try { lastSyncTs = Number(localStorage.getItem(SYNC_META_KEY) || 0); } catch (_) { lastSyncTs = 0; }
 
             let productsMap = new Map();
-            const hasWarmCache = !forceFull && Array.isArray(adminProductsList) && adminProductsList.length > 0 && lastSyncTs > 0 && (Date.now() - lastSyncTs) < FULL_SYNC_TTL_MS;
+            const hasWarmCache = !forceFull && Array.isArray(adminProductsList) && (adminProductsList.length > 0 || adminTrashedProductsList.length > 0) && lastSyncTs > 0 && (Date.now() - lastSyncTs) < FULL_SYNC_TTL_MS;
             if (hasWarmCache) {
-                adminProductsList.forEach(p => {
+                [...adminProductsList, ...adminTrashedProductsList].forEach(p => {
                     const key = p.firestoreId || p.id;
                     if (key != null) {
                         buildProductSearchIndex(p);
@@ -4973,12 +4981,10 @@
             window._bayanAdminProductsUnsub = queryRef.onSnapshot(snapshot => {
                 if (!hasWarmCache && (productsMap.size === 0 || snapshot.docChanges().length === snapshot.size)) {
                     productsMap.clear();
-                    adminProductsList = [];
                     snapshot.forEach(doc => {
                         const item = { firestoreId: doc.id, ...doc.data() };
                         buildProductSearchIndex(item);
                         productsMap.set(doc.id, item);
-                        adminProductsList.push(item);
                     });
                 } else {
                     snapshot.docChanges().forEach(change => {
@@ -4990,8 +4996,10 @@
                             productsMap.set(change.doc.id, item);
                         }
                     });
-                    adminProductsList = Array.from(productsMap.values());
                 }
+                const allSyncedProducts = Array.from(productsMap.values());
+                adminTrashedProductsList = allSyncedProducts.filter(p => p && p.isDeleted === true);
+                adminProductsList = allSyncedProducts.filter(p => p && p.isDeleted !== true);
                 try { localStorage.setItem(SYNC_META_KEY, String(Date.now())); } catch (_) { }
 
                 updateProductsStats();
@@ -5007,7 +5015,7 @@
                 // ⚡ حفظ في قاعدة بيانات IndexedDB المحلية بالخلفية دون تجميد الواجهة
                 if (typeof BayanIDB !== 'undefined') {
                     clearTimeout(window._idbSaveTimer);
-                    window._idbSaveTimer = setTimeout(() => BayanIDB.saveAllProducts(adminProductsList), 350);
+                    window._idbSaveTimer = setTimeout(() => BayanIDB.saveAllProducts(allSyncedProducts), 350);
                 }
             }, err => {
                 console.warn("Products sync note:", err);
@@ -5079,6 +5087,7 @@
             const elOffers = document.getElementById('chipCountProdOffers');
             const elFlash = document.getElementById('chipCountProdFlash');
             const elFrozen = document.getElementById('chipCountProdFrozen');
+            const elTrashed = document.getElementById('chipCountProdTrashed');
 
             if (elAll) elAll.textContent = adminProductsList.length;
             if (elInStock) elInStock.textContent = adminProductsList.filter(p => getSnap(p).isAvailable).length;
@@ -5087,6 +5096,7 @@
             if (elOffers) elOffers.textContent = adminProductsList.filter(p => !getSnap(p).isFrozen && p.oldPrice && p.oldPrice > p.price).length;
             if (elFlash) elFlash.textContent = adminProductsList.filter(p => !getSnap(p).isFrozen && p.flashSale === true).length;
             if (elFrozen) elFrozen.textContent = adminProductsList.filter(p => getSnap(p).isFrozen).length;
+            if (elTrashed) elTrashed.textContent = adminTrashedProductsList.length;
 
             if (window.BayanAdminVisibility) {
                 if (typeof window.BayanAdminVisibility.refreshDynamicFilterDropdowns === 'function') {
@@ -5210,7 +5220,7 @@
 
             updateProductChipCounters();
 
-            let filtered = [...adminProductsList];
+            let filtered = activeProductQuickChip === 'trashed' ? [...adminTrashedProductsList] : [...adminProductsList];
 
             // 1. فلترة الأقسام
             if (cat !== 'all') {
@@ -5456,9 +5466,15 @@
                             <button type="button" class="btn-card-action" onclick="printProductBarcodeLabel('${p.firestoreId}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color: #7c3aed; border-color: #ddd6fe; background: #f5f3ff;" title="طباعة استيكر باركود حراري للموديل">
                                 <span>🏷️ باركود</span>
                             </button>
+                            ${p.isDeleted === true ? `
+                            <button type="button" class="btn-card-action" onclick="restoreProductItem('${p.firestoreId}', '${escapeAdminHtml(p.name)}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color:#059669; border-color:#a7f3d0; background:#ecfdf5;">
+                                <span>♻️ استرجاع</span>
+                            </button>
+                            ` : `
                             <button type="button" class="btn-card-action btn-card-delete" onclick="deleteProductItem('${p.firestoreId}', '${escapeAdminHtml(p.name)}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800;">
                                 <span>🗑️ حذف</span>
                             </button>
+                            `}
                         </div>
                     </div>
                 `;
@@ -5531,17 +5547,88 @@
             }).catch(e => alert("خطأ أثناء تحديث حالة تجميد المنتج: " + e.message));
         }
 
-        // حذف صنف
+        // حذف صنف (Soft Delete آمن مع إمكانية الاسترجاع)
         function deleteProductItem(docId, name) {
-            if (!confirm(`هل أنت متأكد من حذف موديل (${name}) نهائياً من المتجر؟`)) return;
+            if (!confirm(`هل أنت متأكد من نقل موديل (${name}) إلى سلة المحذوفات وإخفائه من المتجر والمخزون؟`)) return;
 
             const db = getBayanDb();
             if (!db) return;
 
-            db.collection('products').doc(docId).delete().then(() => {
+            const nowIso = new Date().toISOString();
+            const targetIdx = adminProductsList.findIndex(p => p.firestoreId === docId);
+            if (targetIdx !== -1) {
+                const deletedProd = {
+                    ...adminProductsList[targetIdx],
+                    isDeleted: true,
+                    deletedAt: nowIso,
+                    active: false,
+                    isFrozen: true,
+                    status: 'deleted',
+                    updatedAt: nowIso
+                };
+                adminProductsList.splice(targetIdx, 1);
+                adminTrashedProductsList.unshift(deletedProd);
+                updateProductsStats();
+                filterAdminProducts();
+                updateHomeDashboardStats();
+            }
+
+            db.collection('products').doc(docId).update({
+                isDeleted: true,
+                deletedAt: nowIso,
+                active: false,
+                isFrozen: true,
+                status: 'deleted',
+                updatedAt: nowIso
+            }).then(() => {
                 if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
-                console.log("Product deleted successfully");
+                if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.saveAllProducts === 'function') {
+                    BayanIDB.saveAllProducts([...adminProductsList, ...adminTrashedProductsList]).catch(() => { });
+                }
+                showFastSaveToast(`🗑️ تم نقل (${name}) إلى سلة المحذوفات وإخفاؤه من المتجر!`);
             }).catch(e => alert("خطأ في الحذف: " + e.message));
+        }
+
+        // استرجاع صنف محذوف من سلة المحذوفات
+        function restoreProductItem(docId, name) {
+            if (!confirm(`هل تريد استرجاع موديل (${name}) وإتاحته من جديد في المخزون والمتجر؟`)) return;
+
+            const db = getBayanDb();
+            if (!db) return;
+
+            const nowIso = new Date().toISOString();
+            const targetIdx = adminTrashedProductsList.findIndex(p => p.firestoreId === docId);
+            if (targetIdx !== -1) {
+                const restoredProd = {
+                    ...adminTrashedProductsList[targetIdx],
+                    isDeleted: false,
+                    deletedAt: null,
+                    active: true,
+                    isFrozen: false,
+                    status: 'active',
+                    updatedAt: nowIso
+                };
+                adminTrashedProductsList.splice(targetIdx, 1);
+                adminProductsList.unshift(restoredProd);
+                updateProductsStats();
+                filterAdminProducts();
+                updateHomeDashboardStats();
+            }
+
+            db.collection('products').doc(docId).update({
+                isDeleted: false,
+                deletedAt: null,
+                active: true,
+                isFrozen: false,
+                status: 'active',
+                updatedAt: nowIso
+            }).then(() => {
+                if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.saveAllProducts === 'function') {
+                    BayanIDB.saveAllProducts([...adminProductsList, ...adminTrashedProductsList]).catch(() => { });
+                }
+                showFastSaveToast(`♻️ تم استرجاع (${name}) وإتاحته بنجاح!`);
+            }).catch(e => alert("خطأ أثناء استرجاع المنتج: " + e.message));
         }
 
         // المتغيرات الخاصة بالصور والأسعار والألوان وعروض الكميات
@@ -8171,6 +8258,8 @@
                     const dataRows = lines.slice(1);
                     const db = getBayanDb();
                     let importedCount = 0;
+                    let updatedCount = 0;
+                    const nowIso = new Date().toISOString();
 
                     dataRows.forEach((row, idx) => {
                         const cells = [];
@@ -8190,7 +8279,8 @@
                         cells.push(cur.trim().replace(/^"|"$/g, '').replace(/""/g, '"'));
 
                         if (cells.length >= 2 && cells[1]) {
-                            const code = cells[0] || ('PRD-' + (Date.now() + idx).toString().slice(-6));
+                            const rawCode = (cells[0] || '').trim();
+                            const code = rawCode || ('PRD-' + (Date.now() + idx).toString().slice(-6));
                             const name = cells[1];
                             const catRaw = cells[2] || 'men';
                             let cat = 'men';
@@ -8209,37 +8299,79 @@
                             const badge = cells[10] || '';
                             const desc = cells[11] || '';
 
-                            const newProd = {
-                                id: code,
-                                name: name,
-                                category: cat,
-                                categoryName: cat === 'women' ? 'أزياء حريمي 👗' : (cat === 'kids' ? 'ملابس أطفال 🧒' : (cat === 'shoes' ? 'كوتشيات وأحذية 👟' : (cat === 'bags' ? 'شنط وإكسسوارات 👜' : 'أزياء رجالي 👔'))),
-                                price: price,
-                                oldPrice: oldPrice,
-                                costPrice: costPrice,
-                                stockQty: stockQty,
-                                inStock: inStock,
-                                sizes: sizes,
-                                colors: colors,
-                                badge: badge,
-                                description: desc,
-                                image: '',
-                                images: [],
-                                createdAt: new Date().toISOString()
-                            };
+                            const categoryName = cat === 'women' ? 'أزياء حريمي 👗' : (cat === 'kids' ? 'ملابس أطفال 🧒' : (cat === 'shoes' ? 'كوتشيات وأحذية 👟' : (cat === 'bags' ? 'شنط وإكسسوارات 👜' : 'أزياء رجالي 👔')));
 
-                            if (db) {
-                                db.collection('products').add(newProd);
+                            const existingIdx = adminProductsList.findIndex(p =>
+                                (rawCode && (String(p.id || '').trim() === rawCode || String(p.code || '').trim() === rawCode)) ||
+                                (!rawCode && String(p.name || '').trim() === String(name).trim())
+                            );
+
+                            if (existingIdx !== -1) {
+                                const existing = adminProductsList[existingIdx];
+                                const updateFields = {
+                                    id: code,
+                                    name: name,
+                                    category: cat,
+                                    categoryName: categoryName,
+                                    price: price,
+                                    oldPrice: oldPrice,
+                                    costPrice: costPrice,
+                                    stockQty: stockQty,
+                                    inStock: inStock,
+                                    sizes: sizes,
+                                    colors: colors,
+                                    badge: badge,
+                                    description: desc,
+                                    isDeleted: false,
+                                    active: true,
+                                    isFrozen: false,
+                                    updatedAt: nowIso
+                                };
+                                adminProductsList[existingIdx] = { ...existing, ...updateFields };
+                                if (db && existing.firestoreId && !String(existing.firestoreId).startsWith('TMP_') && !String(existing.firestoreId).startsWith('temp_')) {
+                                    db.collection('products').doc(existing.firestoreId).update(updateFields).catch(() => { });
+                                }
+                                updatedCount++;
+                            } else {
+                                const newProd = {
+                                    id: code,
+                                    name: name,
+                                    category: cat,
+                                    categoryName: categoryName,
+                                    price: price,
+                                    oldPrice: oldPrice,
+                                    costPrice: costPrice,
+                                    stockQty: stockQty,
+                                    inStock: inStock,
+                                    sizes: sizes,
+                                    colors: colors,
+                                    badge: badge,
+                                    description: desc,
+                                    image: '',
+                                    images: [],
+                                    active: true,
+                                    isFrozen: false,
+                                    isDeleted: false,
+                                    createdAt: nowIso,
+                                    updatedAt: nowIso
+                                };
+
+                                if (db) {
+                                    db.collection('products').add(newProd);
+                                }
+                                adminProductsList.unshift({ firestoreId: 'TMP_' + Date.now() + idx, ...newProd });
+                                importedCount++;
                             }
-                            adminProductsList.unshift({ firestoreId: 'TMP_' + Date.now() + idx, ...newProd });
-                            importedCount++;
                         }
                     });
 
+                    if ((importedCount > 0 || updatedCount > 0) && window.BayanAdminVisibility) {
+                        window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                    }
                     updateProductsStats();
                     filterAdminProducts();
-                    alert(`🎉 تم استيراد ${importedCount} موديل بنجاح إلى متجرك!`);
-                    showFastSaveToast(`📥 تم استيراد ${importedCount} صنف جديد!`);
+                    alert(`🎉 تم استيراد ${importedCount} موديل جديد وتحديث ${updatedCount} موديل موجود بنجاح!`);
+                    showFastSaveToast(`📥 استيراد ${importedCount} جديد وتحديث ${updatedCount} موجود!`);
                 } catch (err) {
                     alert("خطأ أثناء قراءة ملف CSV: " + err.message);
                 }

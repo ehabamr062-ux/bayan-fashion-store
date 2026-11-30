@@ -57,7 +57,7 @@
             };
         }
 
-        const isFrozen = p.isFrozen === true || p.status === 'frozen' || p.active === false;
+        const isFrozen = p.isFrozen === true || p.status === 'frozen' || p.active === false || p.isDeleted === true;
         const isInStockFlag = p.inStock !== false;
         const vsRaw = (p.variantsStock && typeof p.variantsStock === 'object' && !Array.isArray(p.variantsStock))
             ? p.variantsStock
@@ -891,10 +891,9 @@
                     <span>${esc(s.name)}</span>
                     <span class="var-qty-pill">${s.qty}</span>
                 </span>`).join('')
-            : `<span style="font-size:0.72rem; color:#64748b; font-weight:700;">${
-                snap.sizes.length === 0
-                    ? 'مقاس موحد'
-                    : (mode === 'available' ? 'لا توجد مقاسات متوفرة' : 'كل المقاسات متوفرة ✅')
+            : `<span style="font-size:0.72rem; color:#64748b; font-weight:700;">${snap.sizes.length === 0
+                ? 'مقاس موحد'
+                : (mode === 'available' ? 'لا توجد مقاسات متوفرة' : 'كل المقاسات متوفرة ✅')
             }</span>`;
 
         const colorsHtml = shownColors.length
@@ -905,10 +904,9 @@
                     <span>${esc(c.name)}</span>
                     <span class="var-qty-pill">${c.qty}</span>
                 </span>`).join('')
-            : `<span style="font-size:0.72rem; color:#64748b; font-weight:700;">${
-                snap.colors.length === 0
-                    ? 'لون أساسي'
-                    : (mode === 'available' ? 'لا توجد ألوان متوفرة' : 'كل الألوان متوفرة ✅')
+            : `<span style="font-size:0.72rem; color:#64748b; font-weight:700;">${snap.colors.length === 0
+                ? 'لون أساسي'
+                : (mode === 'available' ? 'لا توجد ألوان متوفرة' : 'كل الألوان متوفرة ✅')
             }</span>`;
 
         const statusSummary = snap.sizes.length > 0 || snap.colors.length > 0

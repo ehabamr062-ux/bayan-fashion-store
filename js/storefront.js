@@ -337,6 +337,7 @@
       inStock: data.inStock !== undefined ? Boolean(data.inStock) : stock > 0,
       active: data.active !== false,
       isFrozen: data.isFrozen === true,
+      isDeleted: data.isDeleted === true,
       featured: Boolean(data.featured),
       isNew: Boolean(data.isNew),
       enableOffers: data.enableOffers !== false,
@@ -821,7 +822,7 @@
         const list = [];
         snap.forEach((doc) => {
           const prod = normalizeProduct(doc.id, doc.data() || {});
-          if (prod.active !== false && prod.isFrozen !== true) {
+          if (prod.active !== false && prod.isFrozen !== true && prod.isDeleted !== true) {
             list.push(prod);
           }
         });
@@ -867,7 +868,7 @@
         const prodMap = new Map(state.products.map(p => [String(p.id), p]));
         snap.forEach((doc) => {
           const prod = normalizeProduct(doc.id, doc.data() || {});
-          if (prod.active !== false && prod.isFrozen !== true) {
+          if (prod.active !== false && prod.isFrozen !== true && prod.isDeleted !== true) {
             prodMap.set(String(prod.id), prod);
           } else {
             prodMap.delete(String(prod.id));
@@ -1044,12 +1045,12 @@
   }
 
   function isProductAvailable(prod) {
-    if (!prod || prod.active === false || prod.isFrozen === true || prod.inStock === false) return false;
+    if (!prod || prod.active === false || prod.isFrozen === true || prod.isDeleted === true || prod.inStock === false) return false;
     return getEffectiveTotalStock(prod) > 0;
   }
 
   function getColorStockTotal(prod, colorName) {
-    if (!prod || prod.inStock === false || prod.active === false || prod.isFrozen === true) return 0;
+    if (!prod || prod.inStock === false || prod.active === false || prod.isFrozen === true || prod.isDeleted === true) return 0;
     const vs = prod.variantsStock;
     if (vs && typeof vs === 'object' && Object.keys(vs).length > 0) {
       const target = String(colorName || '').trim();
@@ -1061,7 +1062,7 @@
   }
 
   function getSizeStockTotal(prod, sizeName, selectedColor = '') {
-    if (!prod || prod.inStock === false || prod.active === false || prod.isFrozen === true) return 0;
+    if (!prod || prod.inStock === false || prod.active === false || prod.isFrozen === true || prod.isDeleted === true) return 0;
     const vs = prod.variantsStock;
     if (vs && typeof vs === 'object' && Object.keys(vs).length > 0) {
       const targetSz = String(sizeName || '').trim();
@@ -2032,7 +2033,7 @@
   }
 
   function getAvailableStockForSelection(prod, color, size) {
-    if (!prod || prod.inStock === false || prod.active === false || prod.isFrozen === true) return 0;
+    if (!prod || prod.inStock === false || prod.active === false || prod.isFrozen === true || prod.isDeleted === true) return 0;
     let avail = Math.max(0, Number(prod.stock ?? 0));
     const vs = prod.variantsStock;
     if (vs && typeof vs === 'object' && Object.keys(vs).length > 0) {
