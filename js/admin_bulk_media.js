@@ -1,7 +1,7 @@
 /**
  * =========================================================================
  * ⚡ استوديو الصور الجماعي + اللصق الذكي بالألوان (Gemini Paste) + فهرس فوري
- *    Bayan Store Merchant Admin - Bulk Studio & Smart Color Paste (v5.7.1)
+ *    Bayan Store Merchant Admin - Bulk Studio & Smart Color Paste (v5.7.2)
  * =========================================================================
  */
 (function (root) {
@@ -1244,7 +1244,8 @@
                 if (bulkState.cancelRequested) break;
                 const prod = indexObj.byIdMap.get(pid);
                 const group = byProduct.get(pid) || [];
-                if (!prod || !prod.firestoreId) {
+                const docId = prod ? String(prod.firestoreId || prod.id || '') : '';
+                if (!prod || !docId) {
                     group.forEach(g => { g.error = 'المنتج غير محفوظ في السحابة'; });
                     processedFiles += group.length;
                     continue;
@@ -1275,7 +1276,7 @@
                     const rawMerged = mergeProductMedia(prod, processedEntries, opts.mode);
                     const merged = await ensureMediaPayloadWithinLimit(prod, rawMerged);
                     await withTimeout(
-                        db.collection('products').doc(prod.firestoreId).set(merged, { merge: true }),
+                        db.collection('products').doc(docId).set(merged, { merge: true }),
                         25000,
                         'تأخر رد السحابة — تأكد من اتصال الإنترنت وحجم الصور'
                     );
@@ -1605,7 +1606,8 @@
 
     async function saveSmartPasteModel() {
         const prod = getPasteModelProduct();
-        if (!prod || !prod.firestoreId) {
+        const docId = prod ? String(prod.firestoreId || prod.id || '') : '';
+        if (!prod || !docId) {
             alert('⚠️ اختر موديلاً محفوظاً أولاً!');
             return;
         }
@@ -1647,7 +1649,7 @@
             const rawMerged = mergeProductMedia(prod, processedEntries, opts.mode);
             const merged = await ensureMediaPayloadWithinLimit(prod, rawMerged);
             await withTimeout(
-                db.collection('products').doc(prod.firestoreId).set(merged, { merge: true }),
+                db.collection('products').doc(docId).set(merged, { merge: true }),
                 25000,
                 'تأخر رد السحابة — تأكد من الاتصال'
             );
@@ -1700,7 +1702,7 @@
                 <div style="background:#ffffff;border-radius:22px;width:96vw;max-width:1160px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 60px rgba(0,0,0,0.45);">
                     <div style="padding:14px 20px;background:linear-gradient(135deg,#0f172a,#047857);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                         <div>
-                            <div style="font-size:1.12rem;font-weight:900;">⚡ استوديو الصور واللصق السريع بالألوان (v5.7.1)</div>
+                            <div style="font-size:1.12rem;font-weight:900;">⚡ استوديو الصور واللصق السريع بالألوان (v5.7.2)</div>
                             <div style="font-size:0.8rem;opacity:0.9;">اسحب أي صورة من Gemini للمربع الأزرق أو اضغط <code>Ctrl+V</code> — الفرز باللون والحفظ في ثوانٍ!</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
