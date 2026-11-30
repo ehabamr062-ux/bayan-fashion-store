@@ -656,96 +656,127 @@
       return;
     }
 
-    // 1) Settings -> general
-    db.collection('settings').doc('general').onSnapshot(
-      (doc) => {
-        if (doc.exists) {
-          const d = doc.data() || {};
-          state.settings = {
-            ...state.settings,
-            storeName: d.storeName || d.shopName || d.name || state.settings.storeName,
-            tagline: d.storeSubName || d.tagline || d.subtitle || state.settings.tagline,
-            announcement: d.announcement || d.announcementBar || state.settings.announcement,
-            accentColor: d.accentColor || d.primaryColor || state.settings.accentColor,
-            logoUrl: d.storeLogo || d.logoUrl || d.logo || '',
-            whatsappNumber: d.whatsappNumber || d.whatsapp || d.phone || '',
-            vodafoneCashNumber: d.vodafoneCashNumber || d.vodafoneCash || '',
-            instapayAddress: d.instapayAddress || d.instapay || '',
-            freeShippingThreshold: Number(d.freeShippingThreshold ?? state.settings.freeShippingThreshold),
-            heroBadge: d.heroBadge || '',
-            heroTitle: d.heroTitle || '',
-            heroSubtitle: d.heroSubtitle || '',
-            showTrustBadges: d.showTrustBadges !== false,
-            trustBadges: Array.isArray(d.trustBadges) ? d.trustBadges : [],
-            facebookUrl: d.facebookUrl || '',
-            instagramUrl: d.instagramUrl || '',
-            tiktokUrl: d.tiktokUrl || '',
-            whatsappChannelUrl: d.whatsappChannelUrl || '',
-            tgBotToken: d.tgBotToken || '',
-            tgChatId: d.tgChatId || ''
-          };
-          applyBranding();
-        }
-      },
-      (err) => console.warn('Settings listener warning:', err)
-    );
+    const CFG_CACHE_KEY = `bayan_store_cfg_cache_${state.shopId}`;
+    const CFG_TTL_MS = 10 * 60 * 1000; // 10 دقائق لتقليل قراءات الإعدادات المتكررة
+    let cfgCache = {};
+    try {
+      const rawCfg = localStorage.getItem(CFG_CACHE_KEY);
+      if (rawCfg) cfgCache = JSON.parse(rawCfg) || {};
+    } catch (_) { cfgCache = {}; }
 
-    // 2) Settings -> shipping
-    db.collection('settings').doc('shipping').onSnapshot(
-      (doc) => {
+    function saveCfgCacheEntry(section, data) {
+      try {
+        cfgCache[section] = { ts: Date.now(), data };
+        localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(cfgCache));
+      } catch (_) { }
+    }
+
+    function applyGeneralSettingsData(d) {
+      if (!d || typeof d !== 'object') return;
+      state.settings = {
+        ...state.settings,
+        storeName: d.storeName || d.shopName || d.name || state.settings.storeName,
+        tagline: d.storeSubName || d.tagline || d.subtitle || state.settings.tagline,
+        announcement: d.announcement || d.announcementBar || state.settings.announcement,
+        accentColor: d.accentColor || d.primaryColor || state.settings.accentColor,
+        logoUrl: d.storeLogo || d.logoUrl || d.logo || '',
+        whatsappNumber: d.whatsappNumber || d.whatsapp || d.phone || '',
+        vodafoneCashNumber: d.vodafoneCashNumber || d.vodafoneCash || '',
+        instapayAddress: d.instapayAddress || d.instapay || '',
+        freeShippingThreshold: Number(d.freeShippingThreshold ?? state.settings.freeShippingThreshold),
+        heroBadge: d.heroBadge || '',
+        heroTitle: d.heroTitle || '',
+        heroSubtitle: d.heroSubtitle || '',
+        showTrustBadges: d.showTrustBadges !== false,
+        trustBadges: Array.isArray(d.trustBadges) ? d.trustBadges : [],
+        facebookUrl: d.facebookUrl || '',
+        instagramUrl: d.instagramUrl || '',
+        tiktokUrl: d.tiktokUrl || '',
+        whatsappChannelUrl: d.whatsappChannelUrl || '',
+        tgBotToken: d.tgBotToken || '',
+        tgChatId: d.tgChatId || ''
+      };
+      applyBranding();
+    }
+
+    function applyShippingSettingsData(d) {
+      if (!d || typeof d !== 'object') return;
+      if (Array.isArray(d.rates) && d.rates.length) {
+        state.shippingRates = d.rates.map((r, i) => ({
+          id: r.id || `gov_${i}`,
+          name: r.name || r.city || 'محافظة',
+          fee: Number(r.fee ?? r.price ?? 60)
+        }));
+      } else if (d.governorates && typeof d.governorates === 'object') {
+        const entries = Object.entries(d.governorates);
+        if (entries.length) {
+          state.shippingRates = entries.map(([name, fee], i) => ({
+            id: `gov_${i}`,
+            name,
+            fee: Number(fee || 60)
+          }));
+        }
+      } else if (d.cairoGiza !== undefined || d.alex !== undefined || d.delta !== undefined) {
+        state.shippingRates = [
+          { id: 'cairo', name: 'القاهرة', fee: Number(d.cairoGiza ?? 55) },
+          { id: 'giza', name: 'الجيزة', fee: Number(d.cairoGiza ?? 55) },
+          { id: 'alex', name: 'الإسكندرية', fee: Number(d.alex ?? 65) },
+          { id: 'delta', name: 'محافظات الدلتا (المنصورة، طنطا، الزقازيق...)', fee: Number(d.delta ?? 70) },
+          { id: 'canal', name: 'مدن القناة (الإسماعيلية، بورسعيد، السويس)', fee: Number(d.canal ?? 75) },
+          { id: 'upper', name: 'محافظات الصعيد (المنيا، أسيوط، سوهاج، قنا، أسوان)', fee: Number(d.upperEgypt ?? 85) },
+          { id: 'redsea', name: 'البحر الأحمر وشرم الشيخ ومطروح', fee: Number(d.remote ?? 95) }
+        ];
+      }
+      if (d.freeShippingThreshold !== undefined) {
+        state.settings.freeShippingThreshold = Number(d.freeShippingThreshold);
+      }
+      if (d.minOrderAmount !== undefined) {
+        state.settings.minOrderAmount = Math.max(0, Number(d.minOrderAmount) || 0);
+      }
+      if (d.estimatedTime) state.settings.estimatedTime = String(d.estimatedTime);
+      if (d.returnPolicyText !== undefined) state.settings.returnPolicyText = String(d.returnPolicyText || '');
+      if (d.prepaidShippingMode) state.settings.prepaidShippingMode = String(d.prepaidShippingMode);
+      if (Array.isArray(d.customPaymentMethods)) {
+        state.settings.customPaymentMethods = d.customPaymentMethods;
+        syncCustomPaymentMethodsUI();
+      }
+      if (d.showStockCountToCustomers !== undefined) {
+        state.settings.showStockCountToCustomers = d.showStockCountToCustomers !== false;
+        renderStorefront();
+        if (state.currentProduct && !document.getElementById('product-detail-modal').classList.contains('hidden')) {
+          renderPdVariants();
+          updatePdStockPill();
+        }
+      }
+    }
+
+    // 1) Settings -> general (كاش 10 دقائق + قراءة واحدة بدل مستمع حي دائم)
+    if (cfgCache.general && cfgCache.general.data) {
+      applyGeneralSettingsData(cfgCache.general.data);
+    }
+    if (!cfgCache.general || (Date.now() - Number(cfgCache.general.ts || 0)) >= CFG_TTL_MS) {
+      db.collection('settings').doc('general').get().then((doc) => {
         if (doc.exists) {
           const d = doc.data() || {};
-          if (Array.isArray(d.rates) && d.rates.length) {
-            state.shippingRates = d.rates.map((r, i) => ({
-              id: r.id || `gov_${i}`,
-              name: r.name || r.city || 'محافظة',
-              fee: Number(r.fee ?? r.price ?? 60)
-            }));
-          } else if (d.governorates && typeof d.governorates === 'object') {
-            const entries = Object.entries(d.governorates);
-            if (entries.length) {
-              state.shippingRates = entries.map(([name, fee], i) => ({
-                id: `gov_${i}`,
-                name,
-                fee: Number(fee || 60)
-              }));
-            }
-          } else if (d.cairoGiza !== undefined || d.alex !== undefined || d.delta !== undefined) {
-            state.shippingRates = [
-              { id: 'cairo', name: 'القاهرة', fee: Number(d.cairoGiza ?? 55) },
-              { id: 'giza', name: 'الجيزة', fee: Number(d.cairoGiza ?? 55) },
-              { id: 'alex', name: 'الإسكندرية', fee: Number(d.alex ?? 65) },
-              { id: 'delta', name: 'محافظات الدلتا (المنصورة، طنطا، الزقازيق...)', fee: Number(d.delta ?? 70) },
-              { id: 'canal', name: 'مدن القناة (الإسماعيلية، بورسعيد، السويس)', fee: Number(d.canal ?? 75) },
-              { id: 'upper', name: 'محافظات الصعيد (المنيا، أسيوط، سوهاج، قنا، أسوان)', fee: Number(d.upperEgypt ?? 85) },
-              { id: 'redsea', name: 'البحر الأحمر وشرم الشيخ ومطروح', fee: Number(d.remote ?? 95) }
-            ];
-          }
-          if (d.freeShippingThreshold !== undefined) {
-            state.settings.freeShippingThreshold = Number(d.freeShippingThreshold);
-          }
-          if (d.minOrderAmount !== undefined) {
-            state.settings.minOrderAmount = Math.max(0, Number(d.minOrderAmount) || 0);
-          }
-          if (d.estimatedTime) state.settings.estimatedTime = String(d.estimatedTime);
-          if (d.returnPolicyText !== undefined) state.settings.returnPolicyText = String(d.returnPolicyText || '');
-          if (d.prepaidShippingMode) state.settings.prepaidShippingMode = String(d.prepaidShippingMode);
-          if (Array.isArray(d.customPaymentMethods)) {
-            state.settings.customPaymentMethods = d.customPaymentMethods;
-            syncCustomPaymentMethodsUI();
-          }
-          if (d.showStockCountToCustomers !== undefined) {
-            state.settings.showStockCountToCustomers = d.showStockCountToCustomers !== false;
-            renderStorefront();
-            if (state.currentProduct && !document.getElementById('product-detail-modal').classList.contains('hidden')) {
-              renderPdVariants();
-              updatePdStockPill();
-            }
-          }
+          saveCfgCacheEntry('general', d);
+          applyGeneralSettingsData(d);
         }
-      },
-      (err) => console.warn('Shipping listener warning:', err)
-    );
+      }).catch((err) => console.warn('Settings fetch warning:', err));
+    }
+
+    // 2) Settings -> shipping (كاش 10 دقائق + قراءة واحدة بدل مستمع حي دائم)
+    if (cfgCache.shipping && cfgCache.shipping.data) {
+      applyShippingSettingsData(cfgCache.shipping.data);
+    }
+    if (!cfgCache.shipping || (Date.now() - Number(cfgCache.shipping.ts || 0)) >= CFG_TTL_MS) {
+      db.collection('settings').doc('shipping').get().then((doc) => {
+        if (doc.exists) {
+          const d = doc.data() || {};
+          saveCfgCacheEntry('shipping', d);
+          applyShippingSettingsData(d);
+        }
+      }).catch((err) => console.warn('Shipping fetch warning:', err));
+    }
 
     // 2.2) Visibility & Live Availability Control from Admin Panel (يسمّع فوراً في المتجر)
     const VIS_CACHE_KEY = `bayan_store_visibility_${state.shopId}`;
@@ -825,6 +856,54 @@
       }
     }
 
+    async function fetchIncrementalProductsFromFirestore(sinceIso) {
+      if (isFetchingLiveProducts) return;
+      if (!Array.isArray(state.products) || state.products.length === 0) {
+        return fetchLiveProductsFromFirestore();
+      }
+      isFetchingLiveProducts = true;
+      try {
+        const snap = await db.collection('products').where('updatedAt', '>=', sinceIso).get();
+        const prodMap = new Map(state.products.map(p => [String(p.id), p]));
+        snap.forEach((doc) => {
+          const prod = normalizeProduct(doc.id, doc.data() || {});
+          if (prod.active !== false && prod.isFrozen !== true) {
+            prodMap.set(String(prod.id), prod);
+          } else {
+            prodMap.delete(String(prod.id));
+          }
+        });
+        state.products = Array.from(prodMap.values());
+        state.productsLoaded = true;
+        lastLoadedCacheTs = Date.now();
+        lastLoadedCatalogVer = Number(state.visibility?.catalogVersion || lastLoadedCacheTs);
+        try {
+          localStorage.setItem(CACHE_META_KEY, JSON.stringify({ ts: lastLoadedCacheTs, catalogVersion: lastLoadedCatalogVer }));
+        } catch (_) { }
+        if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.saveAllProducts === 'function') {
+          BayanIDB.saveAllProducts(state.products).catch(() => { });
+        }
+        renderStorefront();
+        if (state.currentProduct && !document.getElementById('product-detail-modal').classList.contains('hidden')) {
+          const freshProd = state.products.find(p => p.id === state.currentProduct.id);
+          if (freshProd) {
+            state.currentProduct = freshProd;
+            ensureValidPdSelection(freshProd);
+            renderPdVariants();
+            updatePdStockPill();
+            renderPdOfferTiers();
+            recalcQuickOrderSummary();
+          }
+        }
+      } catch (err) {
+        console.warn('Incremental products fetch fallback to full:', err);
+        isFetchingLiveProducts = false;
+        return fetchLiveProductsFromFirestore();
+      } finally {
+        isFetchingLiveProducts = false;
+      }
+    }
+
     db.collection('settings').doc('visibility').onSnapshot(
       (doc) => {
         if (!doc.exists) return;
@@ -844,7 +923,8 @@
         const verChanged = nextVis.catalogVersion > 0 && lastLoadedCatalogVer > 0 && nextVis.catalogVersion > lastLoadedCatalogVer;
         const verStaleAgainstTs = nextVis.catalogVersion > 0 && lastLoadedCacheTs > 0 && nextVis.catalogVersion > lastLoadedCacheTs;
         if (verChanged || verStaleAgainstTs) {
-          fetchLiveProductsFromFirestore();
+          const safeSince = new Date(Math.max(0, lastLoadedCacheTs - 5 * 60 * 1000)).toISOString();
+          fetchIncrementalProductsFromFirestore(safeSince);
           return;
         }
         renderStorefront();
@@ -859,16 +939,20 @@
       () => { }
     );
 
-    // 2.5) Custom Categories from Admin Panel
-    db.collection('settings').doc('categories').onSnapshot(
-      (doc) => {
+    // 2.5) Custom Categories from Admin Panel (كاش 10 دقائق + قراءة واحدة بدل مستمع حي)
+    if (cfgCache.categories && Array.isArray(cfgCache.categories.data)) {
+      state.customCategories = cfgCache.categories.data.map(c => String(c || '').trim()).filter(Boolean);
+      renderCategoryPills();
+    }
+    if (!cfgCache.categories || (Date.now() - Number(cfgCache.categories.ts || 0)) >= CFG_TTL_MS) {
+      db.collection('settings').doc('categories').get().then((doc) => {
         if (doc.exists && Array.isArray(doc.data().list)) {
+          saveCfgCacheEntry('categories', doc.data().list);
           state.customCategories = doc.data().list.map(c => String(c || '').trim()).filter(Boolean);
           renderCategoryPills();
         }
-      },
-      () => { }
-    );
+      }).catch(() => { });
+    }
 
     // 3) Products — كاش محلي في IndexedDB يعتمد على catalogVersion لتوفير 90%+ من قراءات Firebase
     (async () => {
@@ -877,13 +961,18 @@
         if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.getAllProducts === 'function') {
           const cachedItems = await BayanIDB.getAllProducts();
           if (Array.isArray(cachedItems) && cachedItems.length > 0 && lastLoadedCacheTs > 0) {
+            state.products = cachedItems;
+            state.productsLoaded = true;
+            servedFromFreshCache = true;
+            renderStorefront();
+
             const visVer = Number(state.visibility.catalogVersion || 0);
             const cacheStaleByAdmin = visVer > 0 && (visVer > lastLoadedCatalogVer && visVer > lastLoadedCacheTs);
-            if (!cacheStaleByAdmin && (Date.now() - lastLoadedCacheTs) < CACHE_TTL_MS) {
-              state.products = cachedItems;
-              state.productsLoaded = true;
-              servedFromFreshCache = true;
-              renderStorefront();
+            if (cacheStaleByAdmin) {
+              const safeSince = new Date(Math.max(0, lastLoadedCacheTs - 5 * 60 * 1000)).toISOString();
+              fetchIncrementalProductsFromFirestore(safeSince);
+            } else if ((Date.now() - lastLoadedCacheTs) >= CACHE_TTL_MS) {
+              fetchLiveProductsFromFirestore();
             }
           }
         }
@@ -894,8 +983,8 @@
       }
     })();
 
-    // 4) Coupons
-    db.collection('coupons').onSnapshot(
+    // 4) Coupons (بحد أقصى 50 كوبون)
+    db.collection('coupons').limit(50).onSnapshot(
       (snap) => {
         const list = [];
         snap.forEach((doc) => {
@@ -922,8 +1011,8 @@
       (err) => console.warn('Coupons listener warning:', err)
     );
 
-    // 5) Testimonials (Separate Text & Framed Images)
-    db.collection('testimonials').onSnapshot(
+    // 5) Testimonials (Separate Text & Framed Images — بحد أقصى 50 تقييم)
+    db.collection('testimonials').limit(50).onSnapshot(
       (snap) => {
         const list = [];
         snap.forEach(doc => list.push({ id: doc.id, ...(doc.data() || {}) }));

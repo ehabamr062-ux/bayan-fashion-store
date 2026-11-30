@@ -4906,8 +4906,19 @@
 
         // 3. تهيئة اللوحة والاتصال بفايربيس
         function initAdminDashboard() {
-            // ⚡ تحميل فوري من قاعدة بيانات IndexedDB قبل استجابة السحابة لتصفح فوري بسرعة 0 ثانية
-            if (typeof BayanIDB !== 'undefined') {
+            // تشغيل ساعة وتاريخ الداشبورد الحية
+            updateHomeLiveClock();
+            if (!window.bayanHomeClockInterval) {
+                window.bayanHomeClockInterval = setInterval(updateHomeLiveClock, 1000);
+            }
+
+            listenToOrdersLive();
+            listenToCouponsLive();
+            loadSavedSettings();
+            updateHomeDashboardStats();
+
+            // ⚡ تحميل فوري من قاعدة بيانات IndexedDB قبل بدء المستمع الجزئي لضمان امتلاء الكاش أولاً
+            if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.getAllProducts === 'function') {
                 BayanIDB.getAllProducts().then(idbProds => {
                     if (Array.isArray(idbProds) && idbProds.length > 0 && adminProductsList.length === 0) {
                         adminProductsList = idbProds;
@@ -4916,33 +4927,51 @@
                         updateHomeDashboardStats();
                         console.log("⚡ تم تحميل قائمة الموديلات فورياً من IndexedDB المحلية!");
                     }
-                }).catch(console.warn);
+                }).catch(console.warn).finally(() => {
+                    listenToProductsLive();
+                });
+            } else {
+                listenToProductsLive();
             }
-
-            // تشغيل ساعة وتاريخ الداشبورد الحية
-            updateHomeLiveClock();
-            if (!window.bayanHomeClockInterval) {
-                window.bayanHomeClockInterval = setInterval(updateHomeLiveClock, 1000);
-            }
-
-            listenToProductsLive();
-            listenToOrdersLive();
-            listenToCouponsLive();
-            loadSavedSettings();
-            updateHomeDashboardStats();
         }
 
-        // الاستماع الفوري للمنتجات
-        function listenToProductsLive() {
+        // الاستماع الفوري للمنتجات (تحديث جزئي ذكي عند توفر كاش IndexedDB حديث لتوفير القراءات)
+        function listenToProductsLive(forceFull = false) {
+            if (!forceFull && window._bayanAdminProductsUnsub) return;
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             if (!db) {
-                setTimeout(listenToProductsLive, 1500);
+                setTimeout(() => listenToProductsLive(forceFull), 1500);
                 return;
             }
+            if (window._bayanAdminProductsUnsub) {
+                try { window._bayanAdminProductsUnsub(); } catch (_) { }
+                window._bayanAdminProductsUnsub = null;
+            }
+
+            const shopId = (typeof getActiveShopId === 'function') ? getActiveShopId() : 'DEFAULT';
+            const SYNC_META_KEY = `bayan_admin_prods_last_sync_${shopId}`;
+            const FULL_SYNC_TTL_MS = 12 * 60 * 60 * 1000;
+            let lastSyncTs = 0;
+            try { lastSyncTs = Number(localStorage.getItem(SYNC_META_KEY) || 0); } catch (_) { lastSyncTs = 0; }
 
             let productsMap = new Map();
-            db.collection('products').onSnapshot(snapshot => {
-                if (productsMap.size === 0 || snapshot.docChanges().length === snapshot.size) {
+            const hasWarmCache = !forceFull && Array.isArray(adminProductsList) && adminProductsList.length > 0 && lastSyncTs > 0 && (Date.now() - lastSyncTs) < FULL_SYNC_TTL_MS;
+            if (hasWarmCache) {
+                adminProductsList.forEach(p => {
+                    const key = p.firestoreId || p.id;
+                    if (key != null) {
+                        buildProductSearchIndex(p);
+                        productsMap.set(String(key), p);
+                    }
+                });
+            }
+
+            const queryRef = hasWarmCache
+                ? db.collection('products').where('updatedAt', '>=', new Date(Math.max(0, lastSyncTs - 5 * 60 * 1000)).toISOString())
+                : db.collection('products');
+
+            window._bayanAdminProductsUnsub = queryRef.onSnapshot(snapshot => {
+                if (!hasWarmCache && (productsMap.size === 0 || snapshot.docChanges().length === snapshot.size)) {
                     productsMap.clear();
                     adminProductsList = [];
                     snapshot.forEach(doc => {
@@ -4963,6 +4992,7 @@
                     });
                     adminProductsList = Array.from(productsMap.values());
                 }
+                try { localStorage.setItem(SYNC_META_KEY, String(Date.now())); } catch (_) { }
 
                 updateProductsStats();
                 const prodPanel = document.getElementById('tabPanelProducts');
@@ -9946,13 +9976,14 @@ ${itemsSummary}
         let adminCouponsList = [];
 
         function listenToCouponsLive() {
+            if (window._bayanAdminCouponsUnsub) return;
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             if (!db) {
                 setTimeout(listenToCouponsLive, 2500);
                 return;
             }
 
-            db.collection('coupons').onSnapshot(snapshot => {
+            window._bayanAdminCouponsUnsub = db.collection('coupons').limit(100).onSnapshot(snapshot => {
                 adminCouponsList = [];
                 snapshot.forEach(doc => {
                     adminCouponsList.push({
@@ -10282,10 +10313,11 @@ ${itemsSummary}
         // ⭐ إدارة آراء العملاء (نصوص + صور منفصلة)
         // ==============================================================================
         function loadAdminTestimonials() {
+            if (window._bayanAdminTestimonialsUnsub) return;
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             const wrap = document.getElementById('adminTestimonialsList');
             if (!db || !wrap) return;
-            db.collection('testimonials').onSnapshot(snap => {
+            window._bayanAdminTestimonialsUnsub = db.collection('testimonials').limit(100).onSnapshot(snap => {
                 const items = [];
                 snap.forEach(doc => items.push({ id: doc.id, ...(doc.data() || {}) }));
                 items.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));

@@ -499,12 +499,13 @@
     }
 
     function listenToAbandonedCartsLive() {
+        if (window._bayanAdminAbandonedUnsub) return;
         const col = getMetaColSafe();
         if (!col) {
             setTimeout(listenToAbandonedCartsLive, 2200);
             return;
         }
-        col.onSnapshot(snap => {
+        window._bayanAdminAbandonedUnsub = col.limit(150).onSnapshot(snap => {
             const list = [];
             snap.forEach(doc => {
                 const d = doc.data() || {};
