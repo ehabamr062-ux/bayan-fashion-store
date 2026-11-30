@@ -834,6 +834,7 @@
           localStorage.setItem(CACHE_META_KEY, JSON.stringify({ ts: lastLoadedCacheTs, catalogVersion: lastLoadedCatalogVer }));
         } catch (_) { }
         if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.saveAllProducts === 'function') {
+          try { localStorage.setItem(`bayan_idb_source_${state.shopId}`, 'storefront'); } catch (_) { }
           BayanIDB.saveAllProducts(list).catch(() => { });
         }
         renderStorefront();
@@ -882,6 +883,7 @@
           localStorage.setItem(CACHE_META_KEY, JSON.stringify({ ts: lastLoadedCacheTs, catalogVersion: lastLoadedCatalogVer }));
         } catch (_) { }
         if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.saveAllProducts === 'function') {
+          try { localStorage.setItem(`bayan_idb_source_${state.shopId}`, 'storefront'); } catch (_) { }
           BayanIDB.saveAllProducts(state.products).catch(() => { });
         }
         renderStorefront();

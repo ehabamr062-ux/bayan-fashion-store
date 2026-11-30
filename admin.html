@@ -10,12 +10,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.0">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.1">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.7.0">
+    <meta name="app-version" content="5.7.1">
     <meta name="robots" content="noindex, nofollow">
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.0</title>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.1</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1712,7 +1712,7 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.7.0</span>
+                    title="إصدار لوحة التحكم الحالي">v5.7.1</span>
                 <button type="button" id="adminAudioToggleBtn" class="btn-header-link" onclick="toggleOrderAlertSound()"
                     title="تفعيل أو كتم جرس تنبيه الطلبات الجديدة"
                     style="display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:8px 15px; border-radius:12px; border:1px solid #b45309; background:linear-gradient(135deg, #f59e0b, #d97706); color:#ffffff; font-weight:800; font-size:0.85rem; white-space:nowrap; box-shadow:0 3px 10px rgba(217,119,6,0.35); cursor:pointer; transition:all 0.2s;">
@@ -3705,13 +3705,13 @@
     <!-- سكريبتات Firebase السحابية -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="js/firebase_config.js?v=5.7.0"></script>
-    <script src="js/pwa_install.js?v=5.7.0"></script>
-    <script src="js/admin_categories.js?v=5.7.0"></script>
-    <script src="js/admin_media_tools.js?v=5.7.0"></script>
-    <script src="js/admin_bulk_media.js?v=5.7.0"></script>
-    <script src="js/admin_visibility.js?v=5.7.0"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.7.0"></script>
+    <script src="js/firebase_config.js?v=5.7.1"></script>
+    <script src="js/pwa_install.js?v=5.7.1"></script>
+    <script src="js/admin_categories.js?v=5.7.1"></script>
+    <script src="js/admin_media_tools.js?v=5.7.1"></script>
+    <script src="js/admin_bulk_media.js?v=5.7.1"></script>
+    <script src="js/admin_visibility.js?v=5.7.1"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.7.1"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -4925,21 +4925,37 @@
             updateHomeDashboardStats();
 
             // ⚡ تحميل فوري من قاعدة بيانات IndexedDB قبل بدء المستمع الجزئي لضمان امتلاء الكاش أولاً
+            const activeShopIdForIdb = (typeof getActiveShopId === 'function') ? getActiveShopId() : 'DEFAULT';
+            let forceFullFromIdbSource = false;
+            try {
+                if (localStorage.getItem(`bayan_idb_source_${activeShopIdForIdb}`) === 'storefront') {
+                    forceFullFromIdbSource = true;
+                }
+            } catch (_) { }
+
             if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.getAllProducts === 'function') {
                 BayanIDB.getAllProducts().then(idbProds => {
                     if (Array.isArray(idbProds) && idbProds.length > 0 && adminProductsList.length === 0) {
-                        adminTrashedProductsList = idbProds.filter(p => p && p.isDeleted === true);
-                        adminProductsList = idbProds.filter(p => p && p.isDeleted !== true);
+                        const normalizedIdb = idbProds.map(p => {
+                            if (!p) return p;
+                            if (!p.firestoreId && p.id != null) {
+                                forceFullFromIdbSource = true;
+                                return { ...p, firestoreId: String(p.id) };
+                            }
+                            return p;
+                        });
+                        adminTrashedProductsList = normalizedIdb.filter(p => p && p.isDeleted === true);
+                        adminProductsList = normalizedIdb.filter(p => p && p.isDeleted !== true);
                         updateProductsStats();
                         filterAdminProducts();
                         updateHomeDashboardStats();
                         console.log("⚡ تم تحميل قائمة الموديلات فورياً من IndexedDB المحلية!");
                     }
                 }).catch(console.warn).finally(() => {
-                    listenToProductsLive();
+                    listenToProductsLive(forceFullFromIdbSource);
                 });
             } else {
-                listenToProductsLive();
+                listenToProductsLive(forceFullFromIdbSource);
             }
         }
 
@@ -5015,7 +5031,10 @@
                 // ⚡ حفظ في قاعدة بيانات IndexedDB المحلية بالخلفية دون تجميد الواجهة
                 if (typeof BayanIDB !== 'undefined') {
                     clearTimeout(window._idbSaveTimer);
-                    window._idbSaveTimer = setTimeout(() => BayanIDB.saveAllProducts(allSyncedProducts), 350);
+                    window._idbSaveTimer = setTimeout(() => {
+                        try { localStorage.setItem(`bayan_idb_source_${shopId}`, 'admin'); } catch (_) { }
+                        BayanIDB.saveAllProducts(allSyncedProducts);
+                    }, 350);
                 }
             }, err => {
                 console.warn("Products sync note:", err);
@@ -5330,6 +5349,16 @@
             renderProductsGrid(_lastFilteredProducts, true);
         }
 
+        function resolveAdminDocKey(p) {
+            return String((p && (p.firestoreId || p.id)) || '');
+        }
+        function findAdminProductByKey(docId, includeTrash = false) {
+            const key = String(docId || '');
+            if (!key || key === 'undefined' || key === 'null') return null;
+            const match = (p) => p && (String(p.firestoreId || '') === key || String(p.id || '') === key);
+            return adminProductsList.find(match) || (includeTrash ? adminTrashedProductsList.find(match) : null);
+        }
+
         function renderProductsGrid(list, keepLimit = false) {
             const container = document.getElementById('adminProductsContainer');
             if (!container) return;
@@ -5355,6 +5384,7 @@
             const remainingCount = Math.max(0, _lastFilteredProducts.length - visibleList.length);
 
             container.innerHTML = visibleList.map(p => {
+                const docKey = escapeAdminHtml(resolveAdminDocKey(p));
                 const img = p.image || (Array.isArray(p.images) && p.images[0]) || fallbackImg;
                 const snap = hasVis
                     ? window.BayanAdminVisibility.getProductInventorySnapshot(p)
@@ -5414,9 +5444,9 @@
                                 <div style="display:flex; align-items:center; gap:6px;">
                                     <span style="font-size:0.75rem; font-weight:800; color:#64748b;">المخزون:</span>
                                     <div style="display:inline-flex; align-items:center; border:1px solid #cbd5e1; border-radius:6px; background:white; overflow:hidden;">
-                                        <button type="button" onclick="quickAdjustProductStock('${p.firestoreId}', -1)" style="border:none; background:#f1f5f9; padding:2px 7px; cursor:pointer; font-weight:900; color:#475569;" title="إنقاص قطعة">-</button>
-                                        <span id="cardStockVal_${p.firestoreId}" style="min-width:26px; text-align:center; font-size:0.82rem; font-weight:950; color:${!isInStock ? '#dc2626' : '#059669'};">${effectiveQty}</span>
-                                        <button type="button" onclick="quickAdjustProductStock('${p.firestoreId}', 1)" style="border:none; background:#f1f5f9; padding:2px 7px; cursor:pointer; font-weight:900; color:#475569;" title="زيادة قطعة">+</button>
+                                        <button type="button" onclick="quickAdjustProductStock('${docKey}', -1)" style="border:none; background:#f1f5f9; padding:2px 7px; cursor:pointer; font-weight:900; color:#475569;" title="إنقاص قطعة">-</button>
+                                        <span id="cardStockVal_${docKey}" style="min-width:26px; text-align:center; font-size:0.82rem; font-weight:950; color:${!isInStock ? '#dc2626' : '#059669'};">${effectiveQty}</span>
+                                        <button type="button" onclick="quickAdjustProductStock('${docKey}', 1)" style="border:none; background:#f1f5f9; padding:2px 7px; cursor:pointer; font-weight:900; color:#475569;" title="زيادة قطعة">+</button>
                                     </div>
                                 </div>
 
@@ -5437,16 +5467,16 @@
 
                             <div style="margin-top: 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                                 <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 800; cursor: pointer; color: ${p.inStock !== false && effectiveQty > 0 ? '#059669' : '#dc2626'};">
-                                    <input type="checkbox" ${p.inStock !== false ? 'checked' : ''} onchange="toggleProductStock('${p.firestoreId}', this.checked)">
+                                    <input type="checkbox" ${p.inStock !== false ? 'checked' : ''} onchange="toggleProductStock('${docKey}', this.checked)">
                                     <span>${p.inStock !== false && effectiveQty > 0 ? '🟢 متوفر للبيع' : (p.inStock === false ? '🔴 معطل (غير متوفر)' : '🔴 نفذت الكمية')}</span>
                                 </label>
 
-                                <button type="button" class="btn-card-action" onclick="toggleProductFreeze('${p.firestoreId}', ${!isFrozen})" style="font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; ${isFrozen ? 'color: #0284c7; border-color: #38bdf8; background: #f0f9ff;' : 'color: #475569; border-color: #cbd5e1;'}" title="${isFrozen ? 'إلغاء التجميد وإعادة عرض المنتج في المتجر' : 'تجميد المنتج وإخفاؤه تماماً من المتجر'}">
+                                <button type="button" class="btn-card-action" onclick="toggleProductFreeze('${docKey}', ${!isFrozen})" style="font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; ${isFrozen ? 'color: #0284c7; border-color: #38bdf8; background: #f0f9ff;' : 'color: #475569; border-color: #cbd5e1;'}" title="${isFrozen ? 'إلغاء التجميد وإعادة عرض المنتج في المتجر' : 'تجميد المنتج وإخفاؤه تماماً من المتجر'}">
                                     <span>${isFrozen ? '🟢 إتاحة وعرض' : '❄️ تجميد وإخفاء'}</span>
                                 </button>
 
                                 ${isFlashActive ? `
-                                    <button type="button" class="btn-card-action" onclick="toggleProductFlashFreeze('${p.firestoreId}', ${!p.flashFrozen})" style="font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; ${p.flashFrozen ? 'color:#ea580c; border-color:#fed7aa; background:#fff7ed;' : 'color:#475569; border-color:#cbd5e1;'}">
+                                    <button type="button" class="btn-card-action" onclick="toggleProductFlashFreeze('${docKey}', ${!p.flashFrozen})" style="font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; ${p.flashFrozen ? 'color:#ea580c; border-color:#fed7aa; background:#fff7ed;' : 'color:#475569; border-color:#cbd5e1;'}">
                                         <span>${p.flashFrozen ? '⚡ تنشيط الفلاش' : '❄️ تجميد الفلاش'}</span>
                                     </button>
                                 ` : ''}
@@ -5454,24 +5484,24 @@
                         </div>
 
                         <div class="prod-footer-actions" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 6px; padding: 10px 12px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-                            <button type="button" class="btn-card-action" onclick="openEditProductModal('${p.firestoreId}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800;" title="تعديل كامل تفاصيل الموديل">
+                            <button type="button" class="btn-card-action" onclick="openEditProductModal('${docKey}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800;" title="تعديل كامل تفاصيل الموديل">
                                 <span>✏️ تعديل</span>
                             </button>
-                            <button type="button" class="btn-card-action" onclick="duplicateProductItem('${p.firestoreId}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color: #0284c7; border-color: #bae6fd; background: #f0f9ff;" title="نسخ الموديل وتكراره لإدخال قطعة أخرى بسرعة فائقة">
+                            <button type="button" class="btn-card-action" onclick="duplicateProductItem('${docKey}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color: #0284c7; border-color: #bae6fd; background: #f0f9ff;" title="نسخ الموديل وتكراره لإدخال قطعة أخرى بسرعة فائقة">
                                 <span>📋 تكرار</span>
                             </button>
-                            <button type="button" class="btn-card-action" onclick="printProductQrTag('${p.firestoreId}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color: #059669; border-color: #a7f3d0; background: #ecfdf5;" title="طباعة كارت تعليق QR الذكي للموديل">
+                            <button type="button" class="btn-card-action" onclick="printProductQrTag('${docKey}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color: #059669; border-color: #a7f3d0; background: #ecfdf5;" title="طباعة كارت تعليق QR الذكي للموديل">
                                 <span>📱 QR</span>
                             </button>
-                            <button type="button" class="btn-card-action" onclick="printProductBarcodeLabel('${p.firestoreId}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color: #7c3aed; border-color: #ddd6fe; background: #f5f3ff;" title="طباعة استيكر باركود حراري للموديل">
+                            <button type="button" class="btn-card-action" onclick="printProductBarcodeLabel('${docKey}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color: #7c3aed; border-color: #ddd6fe; background: #f5f3ff;" title="طباعة استيكر باركود حراري للموديل">
                                 <span>🏷️ باركود</span>
                             </button>
                             ${p.isDeleted === true ? `
-                            <button type="button" class="btn-card-action" onclick="restoreProductItem('${p.firestoreId}', '${escapeAdminHtml(p.name)}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color:#059669; border-color:#a7f3d0; background:#ecfdf5;">
+                            <button type="button" class="btn-card-action" onclick="restoreProductItem('${docKey}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800; color:#059669; border-color:#a7f3d0; background:#ecfdf5;">
                                 <span>♻️ استرجاع</span>
                             </button>
                             ` : `
-                            <button type="button" class="btn-card-action btn-card-delete" onclick="deleteProductItem('${p.firestoreId}', '${escapeAdminHtml(p.name)}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800;">
+                            <button type="button" class="btn-card-action btn-card-delete" onclick="deleteProductItem('${docKey}')" style="white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:7px 6px; border-radius:9px; font-size:0.75rem; font-weight:800;">
                                 <span>🗑️ حذف</span>
                             </button>
                             `}
@@ -5491,14 +5521,16 @@
             const db = getBayanDb();
             if (!db) return;
 
-            const target = adminProductsList.find(p => p.firestoreId === docId);
+            const target = findAdminProductByKey(docId);
+            const realDocId = target ? resolveAdminDocKey(target) : String(docId || '');
+            if (!realDocId) return;
             if (target) {
                 target.inStock = isStock;
                 updateProductsStats();
                 filterAdminProducts();
             }
 
-            db.collection('products').doc(docId).update({
+            db.collection('products').doc(realDocId).update({
                 inStock: isStock,
                 updatedAt: new Date().toISOString()
             }).then(() => {
@@ -5512,7 +5544,11 @@
             const db = getBayanDb();
             if (!db) return;
 
-            db.collection('products').doc(docId).update({
+            const target = findAdminProductByKey(docId);
+            const realDocId = target ? resolveAdminDocKey(target) : String(docId || '');
+            if (!realDocId) return;
+
+            db.collection('products').doc(realDocId).update({
                 flashFrozen: shouldFreeze,
                 updatedAt: new Date().toISOString()
             }).then(() => {
@@ -5526,7 +5562,9 @@
             const db = getBayanDb();
             if (!db) return;
 
-            const target = adminProductsList.find(p => p.firestoreId === docId);
+            const target = findAdminProductByKey(docId);
+            const realDocId = target ? resolveAdminDocKey(target) : String(docId || '');
+            if (!realDocId) return;
             if (target) {
                 target.isFrozen = shouldFreeze;
                 target.active = !shouldFreeze;
@@ -5536,7 +5574,7 @@
                 updateProductChipCounters();
             }
 
-            db.collection('products').doc(docId).update({
+            db.collection('products').doc(realDocId).update({
                 active: !shouldFreeze,
                 isFrozen: shouldFreeze,
                 status: shouldFreeze ? 'frozen' : 'active',
@@ -5549,13 +5587,17 @@
 
         // حذف صنف (Soft Delete آمن مع إمكانية الاسترجاع)
         function deleteProductItem(docId, name) {
-            if (!confirm(`هل أنت متأكد من نقل موديل (${name}) إلى سلة المحذوفات وإخفائه من المتجر والمخزون؟`)) return;
+            const target = findAdminProductByKey(docId);
+            const realDocId = target ? resolveAdminDocKey(target) : String(docId || '');
+            const displayName = name || (target && target.name) || realDocId;
+            if (!realDocId) return;
+            if (!confirm(`هل أنت متأكد من نقل موديل (${displayName}) إلى سلة المحذوفات وإخفائه من المتجر والمخزون؟`)) return;
 
             const db = getBayanDb();
             if (!db) return;
 
             const nowIso = new Date().toISOString();
-            const targetIdx = adminProductsList.findIndex(p => p.firestoreId === docId);
+            const targetIdx = adminProductsList.findIndex(p => resolveAdminDocKey(p) === realDocId);
             if (targetIdx !== -1) {
                 const deletedProd = {
                     ...adminProductsList[targetIdx],
@@ -5573,7 +5615,7 @@
                 updateHomeDashboardStats();
             }
 
-            db.collection('products').doc(docId).update({
+            db.collection('products').doc(realDocId).update({
                 isDeleted: true,
                 deletedAt: nowIso,
                 active: false,
@@ -5585,19 +5627,23 @@
                 if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.saveAllProducts === 'function') {
                     BayanIDB.saveAllProducts([...adminProductsList, ...adminTrashedProductsList]).catch(() => { });
                 }
-                showFastSaveToast(`🗑️ تم نقل (${name}) إلى سلة المحذوفات وإخفاؤه من المتجر!`);
+                showFastSaveToast(`🗑️ تم نقل (${displayName}) إلى سلة المحذوفات وإخفاؤه من المتجر!`);
             }).catch(e => alert("خطأ في الحذف: " + e.message));
         }
 
         // استرجاع صنف محذوف من سلة المحذوفات
         function restoreProductItem(docId, name) {
-            if (!confirm(`هل تريد استرجاع موديل (${name}) وإتاحته من جديد في المخزون والمتجر؟`)) return;
+            const target = findAdminProductByKey(docId, true);
+            const realDocId = target ? resolveAdminDocKey(target) : String(docId || '');
+            const displayName = name || (target && target.name) || realDocId;
+            if (!realDocId) return;
+            if (!confirm(`هل تريد استرجاع موديل (${displayName}) وإتاحته من جديد في المخزون والمتجر؟`)) return;
 
             const db = getBayanDb();
             if (!db) return;
 
             const nowIso = new Date().toISOString();
-            const targetIdx = adminTrashedProductsList.findIndex(p => p.firestoreId === docId);
+            const targetIdx = adminTrashedProductsList.findIndex(p => resolveAdminDocKey(p) === realDocId);
             if (targetIdx !== -1) {
                 const restoredProd = {
                     ...adminTrashedProductsList[targetIdx],
@@ -5615,7 +5661,7 @@
                 updateHomeDashboardStats();
             }
 
-            db.collection('products').doc(docId).update({
+            db.collection('products').doc(realDocId).update({
                 isDeleted: false,
                 deletedAt: null,
                 active: true,
@@ -5627,7 +5673,7 @@
                 if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.saveAllProducts === 'function') {
                     BayanIDB.saveAllProducts([...adminProductsList, ...adminTrashedProductsList]).catch(() => { });
                 }
-                showFastSaveToast(`♻️ تم استرجاع (${name}) وإتاحته بنجاح!`);
+                showFastSaveToast(`♻️ تم استرجاع (${displayName}) وإتاحته بنجاح!`);
             }).catch(e => alert("خطأ أثناء استرجاع المنتج: " + e.message));
         }
 
@@ -5899,8 +5945,9 @@
         }
 
         function openEditProductModal(docId) {
-            const target = adminProductsList.find(p => p.firestoreId === docId);
+            const target = findAdminProductByKey(docId);
             if (!target) return;
+            docId = resolveAdminDocKey(target);
 
             document.getElementById('editProductId').value = docId;
             document.getElementById('productModalTitle').textContent = '✏️ تعديل موديل: ' + target.name;
@@ -6297,7 +6344,7 @@
                 }
 
                 const docId = document.getElementById('editProductId').value;
-                const existingProd = docId ? adminProductsList.find(p => p.firestoreId === docId) : null;
+                const existingProd = docId ? findAdminProductByKey(docId) : null;
                 const name = document.getElementById('inpProdName').value.trim();
                 const category = document.getElementById('inpProdCategory').value;
                 const price = parseFloat(document.getElementById('inpProdPrice').value) || 0;
@@ -6526,7 +6573,7 @@
 
         // تكرار ونسخ موديل للإدخال الفوري السريع
         function duplicateProductItem(docId) {
-            const target = adminProductsList.find(p => p.firestoreId === docId);
+            const target = findAdminProductByKey(docId);
             if (!target) return;
 
             openAddProductModal();
@@ -6634,8 +6681,9 @@
 
         // تعديل فوري لمخزون الصنف مباشرة من الكارت
         function quickAdjustProductStock(docId, delta) {
-            const p = adminProductsList.find(item => item.firestoreId === docId);
+            const p = findAdminProductByKey(docId);
             if (!p) return;
+            docId = resolveAdminDocKey(p);
 
             // إذا كان للصنف مصفوفة أرصدة مقاسات وألوان متعددة، نفتح المحرر السريع لضبط المقاس/اللون المقصود بدقة
             const vs = p.variantsStock && typeof p.variantsStock === 'object' ? p.variantsStock : null;
