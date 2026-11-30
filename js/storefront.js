@@ -986,9 +986,30 @@
       }
     })();
 
-    // 4) Coupons (بحد أقصى 50 كوبون)
-    db.collection('coupons').limit(50).onSnapshot(
-      (snap) => {
+    // 4) Coupons (كاش محلي 15 دقيقة + حد أقصى 50 كوبون لتقليل قراءات Firestore)
+    (() => {
+      const cacheKey = `bayan_store_coupons_v1_${shopId}`;
+      const TTL = 15 * 60 * 1000;
+      const applyCoupons = (list) => {
+        state.coupons = list;
+        try {
+          if (window.BayanAbandonedCartTracker && typeof window.BayanAbandonedCartTracker.onCouponsReady === 'function') {
+            window.BayanAbandonedCartTracker.onCouponsReady();
+          }
+        } catch (_) { }
+      };
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.list) && (Date.now() - Number(parsed.ts || 0)) < TTL) {
+            applyCoupons(parsed.list);
+            return;
+          }
+        }
+      } catch (_) { }
+
+      db.collection('coupons').limit(50).get().then((snap) => {
         const list = [];
         snap.forEach((doc) => {
           const c = doc.data() || {};
@@ -1004,27 +1025,36 @@
             });
           }
         });
-        state.coupons = list;
-        try {
-          if (window.BayanAbandonedCartTracker && typeof window.BayanAbandonedCartTracker.onCouponsReady === 'function') {
-            window.BayanAbandonedCartTracker.onCouponsReady();
-          }
-        } catch (_) { }
-      },
-      (err) => console.warn('Coupons listener warning:', err)
-    );
+        try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), list })); } catch (_) { }
+        applyCoupons(list);
+      }).catch((err) => console.warn('Coupons fetch warning:', err));
+    })();
 
-    // 5) Testimonials (Separate Text & Framed Images — بحد أقصى 50 تقييم)
-    db.collection('testimonials').limit(50).onSnapshot(
-      (snap) => {
+    // 5) Testimonials (كاش محلي 15 دقيقة + حد أقصى 50 تقييم لتقليل قراءات Firestore)
+    (() => {
+      const cacheKey = `bayan_store_testi_v1_${shopId}`;
+      const TTL = 15 * 60 * 1000;
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.list) && (Date.now() - Number(parsed.ts || 0)) < TTL) {
+            state.testimonials = parsed.list;
+            renderTestimonials();
+            return;
+          }
+        }
+      } catch (_) { }
+
+      db.collection('testimonials').limit(50).get().then((snap) => {
         const list = [];
         snap.forEach(doc => list.push({ id: doc.id, ...(doc.data() || {}) }));
         list.sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
+        try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), list })); } catch (_) { }
         state.testimonials = list;
         renderTestimonials();
-      },
-      (err) => console.warn('Testimonials listener warning:', err)
-    );
+      }).catch((err) => console.warn('Testimonials fetch warning:', err));
+    })();
   }
 
   /* =========================================================================

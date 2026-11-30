@@ -3751,7 +3751,7 @@
     <script src="js/admin_media_tools.js?v=5.7.4"></script>
     <script src="js/admin_bulk_media.js?v=5.7.4"></script>
     <script src="js/admin_visibility.js?v=5.7.4"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.7.4"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.7.8"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -10280,23 +10280,18 @@ ${itemsSummary}
         // ==============================================================================
         let adminCouponsList = [];
 
-        function listenToCouponsLive() {
-            if (window._bayanAdminCouponsUnsub) return;
+        function listenToCouponsLive(forceRefresh = false) {
+            if (!forceRefresh && window._bayanAdminCouponsLoaded) return;
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             if (!db) {
-                setTimeout(listenToCouponsLive, 2500);
+                setTimeout(() => listenToCouponsLive(forceRefresh), 2500);
                 return;
             }
-
-            window._bayanAdminCouponsUnsub = db.collection('coupons').limit(100).onSnapshot(snapshot => {
-                adminCouponsList = [];
-                snapshot.forEach(doc => {
-                    adminCouponsList.push({
-                        firestoreId: doc.id,
-                        ...doc.data()
-                    });
-                });
-
+            window._bayanAdminCouponsLoaded = true;
+            const shopId = (typeof getActiveShopId === 'function') ? getActiveShopId() : 'SHOP_DEMO';
+            const cacheKey = `bayan_admin_coupons_cache_${shopId}`;
+            const applyCoupons = (list) => {
+                adminCouponsList = list || [];
                 const couponsBadge = document.getElementById('couponsCountBadge');
                 if (couponsBadge) couponsBadge.textContent = adminCouponsList.filter(c => c.active !== false).length;
                 const tabBadge = document.getElementById('tabBadgeCoupons');
@@ -10305,7 +10300,29 @@ ${itemsSummary}
                 updateHomeDashboardStats();
                 window.getBayanCoupons = () => adminCouponsList;
                 window.dispatchEvent(new CustomEvent('bayan:coupons-updated'));
-            }, err => {
+            };
+
+            if (!forceRefresh) {
+                try {
+                    const raw = localStorage.getItem(cacheKey);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.list) && (Date.now() - Number(parsed.ts || 0)) < 10 * 60 * 1000) {
+                            applyCoupons(parsed.list);
+                            return;
+                        }
+                    }
+                } catch (_) { }
+            }
+
+            db.collection('coupons').limit(100).get().then(snapshot => {
+                const list = [];
+                snapshot.forEach(doc => {
+                    list.push({ firestoreId: doc.id, ...doc.data() });
+                });
+                try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), list })); } catch (_) { }
+                applyCoupons(list);
+            }).catch(err => {
                 console.warn("Coupons sync note:", err);
             });
         }
@@ -10586,12 +10603,14 @@ ${itemsSummary}
                 }
                 db.collection('coupons').doc(code).set(couponData, { merge: true }).then(() => {
                     closeCouponModal();
+                    listenToCouponsLive(true);
                 }).catch(err => alert("حدث خطأ أثناء تعديل الكوبون: " + err.message));
             } else {
                 couponData.usedCount = 0;
                 couponData.createdAt = new Date().toISOString();
                 db.collection('coupons').doc(code).set(couponData).then(() => {
                     closeCouponModal();
+                    listenToCouponsLive(true);
                 }).catch(err => alert("حدث خطأ أثناء حفظ الكوبون: " + err.message));
             }
         }
@@ -10603,7 +10622,7 @@ ${itemsSummary}
             db.collection('coupons').doc(docId).update({
                 active: isActive,
                 updatedAt: new Date().toISOString()
-            }).catch(e => alert("خطأ: " + e.message));
+            }).then(() => listenToCouponsLive(true)).catch(e => alert("خطأ: " + e.message));
         }
 
         function deleteCouponItem(docId, code) {
@@ -10611,21 +10630,21 @@ ${itemsSummary}
             const db = getBayanDb();
             if (!db) return;
 
-            db.collection('coupons').doc(docId).delete().catch(e => alert("خطأ في الحذف: " + e.message));
+            db.collection('coupons').doc(docId).delete().then(() => listenToCouponsLive(true)).catch(e => alert("خطأ في الحذف: " + e.message));
         }
 
         // ==============================================================================
         // ⭐ إدارة آراء العملاء (نصوص + صور منفصلة)
         // ==============================================================================
-        function loadAdminTestimonials() {
-            if (window._bayanAdminTestimonialsUnsub) return;
+        function loadAdminTestimonials(forceRefresh = false) {
+            if (!forceRefresh && window._bayanAdminTestimonialsLoaded) return;
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             const wrap = document.getElementById('adminTestimonialsList');
             if (!db || !wrap) return;
-            window._bayanAdminTestimonialsUnsub = db.collection('testimonials').limit(100).onSnapshot(snap => {
-                const items = [];
-                snap.forEach(doc => items.push({ id: doc.id, ...(doc.data() || {}) }));
-                items.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+            window._bayanAdminTestimonialsLoaded = true;
+            const shopId = (typeof getActiveShopId === 'function') ? getActiveShopId() : 'SHOP_DEMO';
+            const cacheKey = `bayan_admin_testi_cache_${shopId}`;
+            const renderList = (items) => {
                 if (!items.length) {
                     wrap.innerHTML = '<div style="color:#64748b;font-size:0.85rem;grid-column:1/-1;">لا توجد آراء عملاء مضافة بعد.</div>';
                     return;
@@ -10644,7 +10663,28 @@ ${itemsSummary}
                         : `<div style="font-weight:900;font-size:0.84rem;color:#0f172a;">${escapeAdminHtml(t.name || 'عميل')}</div>
                                <div style="font-size:0.8rem;color:#475569;">${escapeAdminHtml(t.text || '')}</div>`}
                     </div>`).join('');
-            }, console.warn);
+            };
+
+            if (!forceRefresh) {
+                try {
+                    const raw = localStorage.getItem(cacheKey);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.list) && (Date.now() - Number(parsed.ts || 0)) < 10 * 60 * 1000) {
+                            renderList(parsed.list);
+                            return;
+                        }
+                    }
+                } catch (_) { }
+            }
+
+            db.collection('testimonials').limit(100).get().then(snap => {
+                const items = [];
+                snap.forEach(doc => items.push({ id: doc.id, ...(doc.data() || {}) }));
+                items.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+                try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), list: items })); } catch (_) { }
+                renderList(items);
+            }).catch(console.warn);
         }
 
         function saveAdminTextTestimonial(e) {
@@ -10665,6 +10705,7 @@ ${itemsSummary}
                 document.getElementById('inpTestiName').value = '';
                 document.getElementById('inpTestiText').value = '';
                 showFastSaveToast('⭐ تم حفظ الرأي النصي بنجاح!');
+                loadAdminTestimonials(true);
             }).catch(err => alert('خطأ في الحفظ: ' + err.message));
         }
 
@@ -10688,6 +10729,7 @@ ${itemsSummary}
                     if (fileInput) fileInput.value = '';
                     document.getElementById('inpTestiCaption').value = '';
                     showFastSaveToast('🖼️ تم حفظ صورة رأي العميل بنجاح!');
+                    loadAdminTestimonials(true);
                 }).catch(err => alert('خطأ في الحفظ: ' + err.message));
             };
 
@@ -10707,7 +10749,7 @@ ${itemsSummary}
             if (!confirm('هل تريد حذف هذا الرأي؟')) return;
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             if (!db) return;
-            db.collection('testimonials').doc(docId).delete().catch(e => alert('خطأ في الحذف: ' + e.message));
+            db.collection('testimonials').doc(docId).delete().then(() => loadAdminTestimonials(true)).catch(e => alert('خطأ في الحذف: ' + e.message));
         }
 
         // بدء التشغيل

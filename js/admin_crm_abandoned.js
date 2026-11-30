@@ -498,39 +498,57 @@
         renderAbandonedCarts();
     }
 
-    function listenToAbandonedCartsLive() {
-        if (window._bayanAdminAbandonedUnsub) return;
+    function listenToAbandonedCartsLive(forceRefresh = false) {
+        if (!forceRefresh && window._bayanAdminAbandonedLoaded) return;
         const col = getMetaColSafe();
         if (!col) {
-            setTimeout(listenToAbandonedCartsLive, 2200);
+            setTimeout(() => listenToAbandonedCartsLive(forceRefresh), 2200);
             return;
         }
-        window._bayanAdminAbandonedUnsub = col.limit(150).onSnapshot(snap => {
-            const list = [];
-            snap.forEach(doc => {
-                const d = doc.data() || {};
-                if (doc.id.startsWith('abandoned_') || d.docType === 'abandoned_cart') {
-                    list.push({
-                        docId: doc.id,
-                        ...d
-                    });
-                }
-            });
-            list.sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime());
-            adminAbandonedList = list;
+        window._bayanAdminAbandonedLoaded = true;
+        const shopId = (typeof getActiveShopId === 'function') ? getActiveShopId() : 'SHOP_DEMO';
+        const cacheKey = `bayan_admin_abandoned_cache_${shopId}`;
+        const applyList = (list) => {
+            adminAbandonedList = list || [];
             updateAbandonedBadgesAndStats();
             renderAbandonedCarts();
             if (document.getElementById('tabPanelCustomers')?.classList.contains('active')) {
                 renderCustomers();
             }
-        }, err => console.warn('Abandoned carts listener note:', err));
+        };
+
+        if (!forceRefresh) {
+            try {
+                const raw = localStorage.getItem(cacheKey);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.list) && (Date.now() - Number(parsed.ts || 0)) < 5 * 60 * 1000) {
+                        applyList(parsed.list);
+                        return;
+                    }
+                }
+            } catch (_) { }
+        }
+
+        col.limit(150).get().then(snap => {
+            const list = [];
+            snap.forEach(doc => {
+                const d = doc.data() || {};
+                if (doc.id.startsWith('abandoned_') || d.docType === 'abandoned_cart') {
+                    list.push({ docId: doc.id, ...d });
+                }
+            });
+            list.sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime());
+            try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), list })); } catch (_) { }
+            applyList(list);
+        }).catch(err => console.warn('Abandoned carts fetch note:', err));
     }
 
     async function refreshAbandonedOnce() {
         const col = getMetaColSafe();
         if (!col) return;
         try {
-            const snap = await col.get();
+            const snap = await col.limit(150).get();
             const list = [];
             snap.forEach(doc => {
                 const d = doc.data() || {};
