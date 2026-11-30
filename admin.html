@@ -10,12 +10,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.4">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.6">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.7.4">
+    <meta name="app-version" content="5.7.6">
     <meta name="robots" content="noindex, nofollow">
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.4</title>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.6</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -1715,7 +1715,7 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.7.4</span>
+                    title="إصدار لوحة التحكم الحالي">v5.7.6</span>
                 <button type="button" id="adminAudioToggleBtn" class="btn-header-link" onclick="toggleOrderAlertSound()"
                     title="تفعيل أو كتم جرس تنبيه الطلبات الجديدة"
                     style="display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:8px 15px; border-radius:12px; border:1px solid #b45309; background:linear-gradient(135deg, #f59e0b, #d97706); color:#ffffff; font-weight:800; font-size:0.85rem; white-space:nowrap; box-shadow:0 3px 10px rgba(217,119,6,0.35); cursor:pointer; transition:all 0.2s;">
@@ -5261,7 +5261,7 @@
             filterAdminProducts();
         }
 
-        function filterAdminProducts() {
+        function filterAdminProducts(keepLimit = true) {
             const getSnap = (p) => (window.BayanAdminVisibility && typeof window.BayanAdminVisibility.getProductInventorySnapshot === 'function')
                 ? window.BayanAdminVisibility.getProductInventorySnapshot(p)
                 : { totalStock: Number(p.stockQty ?? p.stock ?? 0), isFrozen: p.isFrozen === true || p.status === 'frozen', isAvailable: p.inStock !== false, sizes: [], colors: [], availableSizesCount: 0, unavailableSizesCount: 0, availableColorsCount: 0, unavailableColorsCount: 0 };
@@ -5380,12 +5380,23 @@
                 summaryText.textContent = `${filtered.length} من أصل ${adminProductsList.length} موديل`;
             }
 
-            renderProductsGrid(filtered);
+            const prevScrollY = keepLimit ? (window.scrollY || window.pageYOffset || 0) : 0;
+            renderProductsGrid(filtered, Boolean(keepLimit));
+            if (keepLimit && prevScrollY > 0) {
+                requestAnimationFrame(() => {
+                    try { window.scrollTo({ top: prevScrollY, behavior: 'instant' }); } catch (_) { window.scrollTo(0, prevScrollY); }
+                });
+            }
         }
 
         let _lastFilteredProducts = [];
         function loadMoreAdminProducts() {
             window._adminProductsRenderLimit = (window._adminProductsRenderLimit || 24) + 24;
+            renderProductsGrid(_lastFilteredProducts, true);
+        }
+
+        function loadAllAdminProducts() {
+            window._adminProductsRenderLimit = Math.max(_lastFilteredProducts.length, (window._adminProductsRenderLimit || 24)) + 1000;
             renderProductsGrid(_lastFilteredProducts, true);
         }
 
@@ -5549,9 +5560,12 @@
                     </div>
                 `;
             }).join('') + (remainingCount > 0 ? `
-                <div style="grid-column: 1/-1; text-align: center; padding: 14px 0;">
-                    <button type="button" onclick="loadMoreAdminProducts()" class="btn-primary-action" style="background: #0284c7; border-color: #0284c7; padding: 10px 26px; font-weight: 900;">
+                <div style="grid-column: 1/-1; display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 0;">
+                    <button type="button" onclick="loadMoreAdminProducts()" class="btn-primary-action" style="background: #0284c7; border-color: #0284c7; padding: 10px 22px; font-weight: 900;">
                         📦 عرض المزيد (+${Math.min(24, remainingCount)} من أصل ${remainingCount} متبقي)
+                    </button>
+                    <button type="button" onclick="loadAllAdminProducts()" class="btn-primary-action" style="background: #0f172a; border-color: #0f172a; padding: 10px 20px; font-weight: 900;">
+                        📋 عرض الكل دفعة واحدة (${_lastFilteredProducts.length})
                     </button>
                 </div>` : '');
         }
