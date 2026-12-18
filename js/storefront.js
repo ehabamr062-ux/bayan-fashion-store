@@ -3309,8 +3309,10 @@
   async function searchTrackOrder(e) {
     e.preventDefault();
     const q = document.getElementById('track-query-input').value.trim();
+    const phoneEl = document.getElementById('track-phone-input');
+    const phone = phoneEl ? phoneEl.value.trim() : '';
     const area = document.getElementById('track-results-area');
-    if (!q) return;
+    if (!q || !phone) return;
 
     area.innerHTML = '<div class="text-center py-6 text-xs text-slate-500 font-bold"><i class="fa-solid fa-spinner fa-spin ml-1"></i>جاري البحث عن طلبك...</div>';
 
@@ -3322,20 +3324,15 @@
       const qClean = q.replace(/^#/, '').trim();
       const qUpper = qClean.toUpperCase();
 
-      // Direct doc lookup by Order ID
+      // Direct doc lookup by Order ID, then verify the registered phone matches
       const byIdDoc = await db.collection('orders').doc(qUpper).get();
       if (byIdDoc.exists) {
-        foundMap.set(byIdDoc.id, { id: byIdDoc.id, ...(byIdDoc.data() || {}) });
-      }
-
-      // Query by phone1 and phone2 in parallel
-      if (foundMap.size === 0) {
-        const [byPhone1Snap, byPhone2Snap] = await Promise.all([
-          db.collection('orders').where('phone1', '==', q).get(),
-          db.collection('orders').where('phone2', '==', q).get()
-        ]);
-        byPhone1Snap.forEach(doc => foundMap.set(doc.id, { id: doc.id, ...(doc.data() || {}) }));
-        byPhone2Snap.forEach(doc => foundMap.set(doc.id, { id: doc.id, ...(doc.data() || {}) }));
+        const data = byIdDoc.data() || {};
+        const digits = (v) => String(v || '').replace(/\D/g, '').replace(/^20(?=1)/, '');
+        const entered = digits(phone);
+        if (entered && (digits(data.phone1) === entered || digits(data.phone2) === entered)) {
+          foundMap.set(byIdDoc.id, { id: byIdDoc.id, ...data });
+        }
       }
 
       const matches = Array.from(foundMap.values()).sort((a, b) =>
@@ -3347,7 +3344,7 @@
           <div class="text-center py-8 bg-slate-50 rounded-2xl border border-slate-200">
             <i class="fa-solid fa-circle-xmark text-3xl text-rose-400 mb-2"></i>
             <div class="font-extrabold text-sm text-slate-800">لم يتم العثور على طلبات مطابقة</div>
-            <div class="text-xs text-slate-500 mt-1">تأكد من رقم الطلب أو رقم الموبايل وحاول مرة أخرى</div>
+            <div class="text-xs text-slate-500 mt-1">تأكد من رقم الطلب ورقم الموبايل المسجل وحاول مرة أخرى</div>
           </div>`;
         return;
       }

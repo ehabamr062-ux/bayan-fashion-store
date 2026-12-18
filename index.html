@@ -1139,13 +1139,17 @@
         </button>
       </div>
       <div class="p-5 space-y-4">
-        <form onsubmit="searchTrackOrder(event)" class="flex gap-2">
-          <input id="track-query-input" type="text" required placeholder="أدخل رقم الطلب (ORD-...) أو رقم الموبايل"
-            class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-slate-900" />
-          <button type="submit" class="btn-brand px-5 py-2.5 rounded-xl font-extrabold text-sm shrink-0">بحث</button>
+        <form onsubmit="searchTrackOrder(event)" class="space-y-2">
+          <input id="track-query-input" type="text" required placeholder="أدخل رقم الطلب (ORD-...)"
+            class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-slate-900" />
+          <div class="flex gap-2">
+            <input id="track-phone-input" type="tel" required placeholder="رقم الموبايل المسجل في الطلب"
+              class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-slate-900" />
+            <button type="submit" class="btn-brand px-5 py-2.5 rounded-xl font-extrabold text-sm shrink-0">بحث</button>
+          </div>
         </form>
         <div id="track-results-area" class="max-h-[60vh] overflow-y-auto space-y-3">
-          <div class="text-center py-6 text-xs text-slate-400">أدخل رقم الطلب أو رقم الموبايل لعرض حالة شحنتك لحظياً
+          <div class="text-center py-6 text-xs text-slate-400">أدخل رقم الطلب ورقم الموبايل معاً لعرض حالة شحنتك لحظياً
           </div>
         </div>
       </div>
