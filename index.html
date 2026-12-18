@@ -287,12 +287,12 @@
     #announcement-bar.ticker-mode #announcement-text {
       display: inline-block;
       white-space: nowrap;
-      padding-inline-start: 100%;
-      animation: bayan-news-ticker 18s linear infinite;
+      padding-left: 100%;
+      animation: bayan-news-ticker 14s linear infinite;
     }
     @keyframes bayan-news-ticker {
       from { transform: translateX(0); }
-      to { transform: translateX(100%); }
+      to { transform: translateX(-100%); }
     }
   </style>
 </head>
@@ -1194,7 +1194,7 @@
   <script src="js/firebase_config.js?v=5.7.4"></script>
   <script src="js/pwa_install.js?v=5.7.7"></script>
   <script src="js/abandoned_cart_tracker.js?v=5.7.4"></script>
-  <script src="js/storefront.js?v=5.7.8"></script>
+  <script src="js/storefront.js?v=5.7.11"></script>
   <script src="js/storefront_drawer.js?v=5.7.4"></script>
 </body>
 
