@@ -1654,6 +1654,8 @@
             <button type="button" class="btn-pin-submit" onclick="verifyAdminPin()"
                 style="background: linear-gradient(135deg, #059669, #047857) !important; box-shadow: 0 6px 18px rgba(5,150,105,0.35);">دخول
                 اللوحة 🚀</button>
+            <button type="button" onclick="forgotAdminPin()"
+                style="background:none;border:none;color:#047857;font-weight:900;font-size:0.9rem;cursor:pointer;margin-top:12px;text-decoration:underline;">هل نسيت كلمة المرور؟</button>
             <div id="pinErrorMsg"
                 style="color: #dc2626; font-size: 0.88rem; font-weight: 800; margin-top: 12px; display: none;">❌ رمز
                 المرور غير صحيح! حاول مرة أخرى.</div>
@@ -3984,6 +3986,35 @@
                 setTimeout(() => pinInput.focus(), 100);
             }
             showFastSaveToast("🔒 تم قفل لوحة التحكم");
+        }
+
+        // نسيت كلمة المرور: إعادة الرمز للافتراضي 1234 وفك القفل المؤقت
+        function forgotAdminPin() {
+            if (!confirm('سيتم إعادة رمز PIN إلى الافتراضي 1234. هل أنت متأكد؟')) return;
+            currentAdminPin = '1234';
+            try {
+                sessionStorage.removeItem('bayan_pin_lock_until');
+                sessionStorage.removeItem('bayan_pin_fails');
+            } catch (_) { }
+            if (typeof BayanIDB !== 'undefined') {
+                BayanIDB.setItem('bayan_admin_pin', '1234');
+                BayanIDB.setSetting('security', { adminPin: '1234', updatedAt: new Date().toISOString() });
+            }
+            const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
+            if (db) {
+                db.collection('settings').doc('security').set({
+                    adminPin: '1234',
+                    updatedAt: new Date().toISOString()
+                }, { merge: true }).catch(console.warn);
+            }
+            const pinInput = document.getElementById('adminPinInput');
+            if (pinInput) { pinInput.value = '1234'; pinInput.focus(); }
+            const errEl = document.getElementById('pinErrorMsg');
+            if (errEl) {
+                errEl.style.display = 'block';
+                errEl.style.color = '#047857';
+                errEl.textContent = '✅ تمت إعادة الرمز للافتراضي، اضغط دخول اللوحة';
+            }
         }
 
         function togglePinVisibility(inputId, btn) {
