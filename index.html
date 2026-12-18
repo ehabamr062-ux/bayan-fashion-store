@@ -280,6 +280,20 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
+    /* شريط أخبار متحرك على طول */
+    #announcement-bar.ticker-mode { overflow: hidden; }
+    #announcement-bar.ticker-mode > div { flex-wrap: nowrap !important; justify-content: flex-start !important; }
+    #announcement-bar.ticker-mode #announcement-text {
+      display: inline-block;
+      white-space: nowrap;
+      padding-inline-start: 100%;
+      animation: bayan-news-ticker 18s linear infinite;
+    }
+    @keyframes bayan-news-ticker {
+      from { transform: translateX(0); }
+      to { transform: translateX(100%); }
+    }
   </style>
 </head>
 
