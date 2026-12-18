@@ -166,6 +166,20 @@ body {
     gap: 8px;
 }
 
+/* شريط أخبار متحرك على طول */
+#announcement-bar { overflow: hidden; }
+#announcement-bar > div { flex-wrap: nowrap !important; justify-content: flex-start !important; }
+#announcement-text {
+    display: inline-block;
+    white-space: nowrap;
+    padding-inline-start: 100%;
+    animation: bayan-news-ticker 18s linear infinite;
+}
+@keyframes bayan-news-ticker {
+    from { transform: translateX(0); }
+    to { transform: translateX(100%); }
+}
+
 /* 2. الهيدر الرئيسي */
 .store-header {
     background: rgba(255, 255, 255, 0.95);
