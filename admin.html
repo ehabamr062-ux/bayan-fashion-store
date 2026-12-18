@@ -3990,6 +3990,15 @@
 
         // نسيت كلمة المرور: إعادة الرمز للافتراضي 1234 وفك القفل المؤقت
         function forgotAdminPin() {
+            const registered = String((typeof storeSettings !== 'undefined' && storeSettings.whatsapp) || document.getElementById('setWhatsappPhone')?.value || '').replace(/\D/g, '');
+            if (!registered) { alert('⚠️ لا يوجد رقم هاتف مسجل للمتجر. سجّل رقم المحل أولاً من إعدادات المتجر.'); return; }
+            const entered = prompt('أدخل رقم هاتف المحل المسجل لإعادة رمز PIN:');
+            if (!entered) return;
+            let enteredDigits = String(entered).replace(/\D/g, '');
+            let regDigits = registered;
+            if (enteredDigits.startsWith('0')) enteredDigits = '20' + enteredDigits.slice(1);
+            if (regDigits.startsWith('0')) regDigits = '20' + regDigits.slice(1);
+            if (enteredDigits !== regDigits) { alert('❌ رقم الهاتف غير مطابق للرقم المسجل.'); return; }
             if (!confirm('سيتم إعادة رمز PIN إلى الافتراضي 1234. هل أنت متأكد؟')) return;
             currentAdminPin = '1234';
             try {
