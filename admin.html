@@ -2602,6 +2602,11 @@
                             <label>نص الشريط الإعلاني الترويجي أعلى المتجر:</label>
                             <input type="text" id="setAnnouncementText" class="form-control"
                                 value="توصيل سريع لجميع المحافظات • الدفع عند الاستلام كاش • معاينة قبل الاستلام">
+                            <label style="margin-top:10px;">حركة الشريط الإعلاني:</label>
+                            <select id="setAnnouncementMode" class="form-control">
+                                <option value="ticker">متحرك زي شريط الأخبار</option>
+                                <option value="static">ثابت في مكانه</option>
+                            </select>
                         </div>
 
                         <!-- قسم إدارة لوجو وشعار المتجر المخصص -->
@@ -4709,6 +4714,7 @@
                 if (document.getElementById('setStoreName')) storeSettings.storeName = document.getElementById('setStoreName').value;
                 if (document.getElementById('setWhatsappPhone')) storeSettings.whatsapp = document.getElementById('setWhatsappPhone').value;
                 if (document.getElementById('setAnnouncementText')) storeSettings.announcement = document.getElementById('setAnnouncementText').value;
+                if (document.getElementById('setAnnouncementMode')) storeSettings.announcementMode = document.getElementById('setAnnouncementMode').value;
                 if (document.getElementById('setAdminHeaderTitle')) storeSettings.adminHeaderTitle = document.getElementById('setAdminHeaderTitle').value;
                 if (document.getElementById('setAdminHeaderSubtitle')) storeSettings.adminHeaderSubtitle = document.getElementById('setAdminHeaderSubtitle').value;
                 if (document.getElementById('setAdminHeaderEmblem')) storeSettings.adminHeaderEmblem = document.getElementById('setAdminHeaderEmblem').value;
@@ -8990,6 +8996,7 @@
                     if (cfg.storeSubName && document.getElementById('setStoreSubName')) document.getElementById('setStoreSubName').value = cfg.storeSubName;
                     if (cfg.whatsapp && document.getElementById('setWhatsappPhone')) document.getElementById('setWhatsappPhone').value = cfg.whatsapp;
                     if (cfg.announcement && document.getElementById('setAnnouncementText')) document.getElementById('setAnnouncementText').value = cfg.announcement;
+                    if (cfg.announcementMode && document.getElementById('setAnnouncementMode')) document.getElementById('setAnnouncementMode').value = cfg.announcementMode;
                     if (cfg.adminHeaderTitle && document.getElementById('setAdminHeaderTitle')) document.getElementById('setAdminHeaderTitle').value = cfg.adminHeaderTitle;
                     if (cfg.adminHeaderSubtitle && document.getElementById('setAdminHeaderSubtitle')) document.getElementById('setAdminHeaderSubtitle').value = cfg.adminHeaderSubtitle;
                     if (cfg.adminHeaderEmblem && document.getElementById('setAdminHeaderEmblem')) document.getElementById('setAdminHeaderEmblem').value = cfg.adminHeaderEmblem;
@@ -9033,6 +9040,7 @@
                         if (data.storeSubName && document.getElementById('setStoreSubName')) document.getElementById('setStoreSubName').value = data.storeSubName;
                         if (data.whatsapp && document.getElementById('setWhatsappPhone')) document.getElementById('setWhatsappPhone').value = data.whatsapp;
                         if (data.announcement && document.getElementById('setAnnouncementText')) document.getElementById('setAnnouncementText').value = data.announcement;
+                        if (data.announcementMode && document.getElementById('setAnnouncementMode')) document.getElementById('setAnnouncementMode').value = data.announcementMode;
                         if (data.adminHeaderTitle && document.getElementById('setAdminHeaderTitle')) document.getElementById('setAdminHeaderTitle').value = data.adminHeaderTitle;
                         if (data.adminHeaderSubtitle && document.getElementById('setAdminHeaderSubtitle')) document.getElementById('setAdminHeaderSubtitle').value = data.adminHeaderSubtitle;
                         if (data.adminHeaderEmblem && document.getElementById('setAdminHeaderEmblem')) document.getElementById('setAdminHeaderEmblem').value = data.adminHeaderEmblem;
@@ -9106,6 +9114,7 @@
             const storeSubName = document.getElementById('setStoreSubName')?.value.trim() || 'BAYAN FASHION';
             const whatsapp = document.getElementById('setWhatsappPhone').value.trim();
             const announcement = document.getElementById('setAnnouncementText').value.trim();
+            const announcementMode = document.getElementById('setAnnouncementMode')?.value || 'ticker';
             const storeLogo = currentUploadedStoreLogo || document.getElementById('setStoreLogoUrl')?.value.trim() || '';
             const adminHeaderTitle = document.getElementById('setAdminHeaderTitle')?.value.trim() || 'لوحة تحكم التاجر';
             const adminHeaderSubtitle = document.getElementById('setAdminHeaderSubtitle')?.value.trim() || 'BAYAN STORE CLOUD MANAGER';
@@ -9139,6 +9148,7 @@
                 storeSubName,
                 whatsapp,
                 announcement,
+                announcementMode,
                 storeLogo,
                 adminHeaderTitle,
                 adminHeaderSubtitle,

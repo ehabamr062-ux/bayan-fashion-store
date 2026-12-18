@@ -422,6 +422,8 @@
     setText('footer-copy-name', name);
     setText('header-brand-tagline', s.tagline || 'أزياء عصرية وشحن لجميع المحافظات');
     setText('announcement-text', s.announcement || 'شحن سريع لجميع المحافظات • معاينة قبل الاستلام • الدفع عند الاستلام');
+    const annBar = document.getElementById('announcement-bar');
+    if (annBar) annBar.classList.toggle('ticker-mode', (s.announcementMode || 'ticker') !== 'static');
     setText('footer-year', String(new Date().getFullYear()));
 
     // Dynamic Logo (image if configured, otherwise first letter of storeName)
@@ -679,6 +681,7 @@
         storeName: d.storeName || d.shopName || d.name || state.settings.storeName,
         tagline: d.storeSubName || d.tagline || d.subtitle || state.settings.tagline,
         announcement: d.announcement || d.announcementBar || state.settings.announcement,
+        announcementMode: d.announcementMode || state.settings.announcementMode || 'ticker',
         accentColor: d.accentColor || d.primaryColor || state.settings.accentColor,
         logoUrl: d.storeLogo || d.logoUrl || d.logo || '',
         whatsappNumber: d.whatsappNumber || d.whatsapp || d.phone || '',

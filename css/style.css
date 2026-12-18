@@ -167,9 +167,9 @@ body {
 }
 
 /* شريط أخبار متحرك على طول */
-#announcement-bar { overflow: hidden; }
-#announcement-bar > div { flex-wrap: nowrap !important; justify-content: flex-start !important; }
-#announcement-text {
+#announcement-bar.ticker-mode { overflow: hidden; }
+#announcement-bar.ticker-mode > div { flex-wrap: nowrap !important; justify-content: flex-start !important; }
+#announcement-bar.ticker-mode #announcement-text {
     display: inline-block;
     white-space: nowrap;
     padding-inline-start: 100%;
