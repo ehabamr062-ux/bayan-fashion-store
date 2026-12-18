@@ -423,7 +423,18 @@
     setText('header-brand-tagline', s.tagline || 'أزياء عصرية وشحن لجميع المحافظات');
     setText('announcement-text', s.announcement || 'شحن سريع لجميع المحافظات • معاينة قبل الاستلام • الدفع عند الاستلام');
     const annBar = document.getElementById('announcement-bar');
-    if (annBar) annBar.classList.toggle('ticker-mode', (s.announcementMode || 'ticker') !== 'static');
+    const annText = document.getElementById('announcement-text');
+    const tickerOn = (s.announcementMode || 'ticker') !== 'static';
+    if (annBar) {
+      annBar.classList.toggle('ticker-mode', tickerOn);
+      annBar.style.overflow = tickerOn ? 'hidden' : '';
+    }
+    if (annText) {
+      annText.style.display = tickerOn ? 'inline-block' : '';
+      annText.style.whiteSpace = tickerOn ? 'nowrap' : '';
+      annText.style.paddingLeft = tickerOn ? '100%' : '';
+      annText.style.animation = tickerOn ? 'bayan-news-ticker 14s linear infinite' : '';
+    }
     setText('footer-year', String(new Date().getFullYear()));
 
     // Dynamic Logo (image if configured, otherwise first letter of storeName)
