@@ -1584,16 +1584,22 @@
 
   function normalizeArSearch(str) {
     return String(str || '').toLowerCase()
-      .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-      .replace(/[\u064B-\u065F]/g, '').replace(/\s+/g, ' ').trim();
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+      .replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '')
+      .replace(/[\u064B-\u065F\u0640]/g, '')
+      .replace(/[-_/\\.،,;:()\[\]{}'"]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
   }
+  function compactSearch(str) { return normalizeArSearch(str).replace(/\s+/g, ''); }
 
   function getProductSearchHaystack(p) {
     if (!p) return '';
     if (p._searchIndex) return p._searchIndex;
     const colorNames = Array.isArray(p.colors) ? p.colors.map(c => (typeof c === 'string' ? c : (c && c.name) || '')).join(' ') : '';
     const sizeNames = Array.isArray(p.sizes) ? p.sizes.join(' ') : '';
-    p._searchIndex = normalizeArSearch(`${p.name || ''} ${p.category || ''} ${p.code || ''} ${p.barcode || ''} ${p.description || ''} ${colorNames} ${sizeNames}`);
+    p._searchIndex = normalizeArSearch(`${p.name || ''} ${p.category || ''} ${p.code || ''} ${p.barcode || ''} ${p.description || ''} ${colorNames} ${sizeNames}`) + ' ' + compactSearch(p.name || '') + ' ' + compactSearch(p.code || '');
     return p._searchIndex;
   }
 
@@ -1641,24 +1647,29 @@
         list = list.filter(p => {
           const hay = getProductSearchHaystack(p);
           if (!tokens.every(tok => hay.includes(tok))) return false;
-          // 🎯 فهرسة وترتيب ذكي حسب درجة التطابق (الأقرب يظهر أولاً دائماً)
+          // 🎯 فهرسة وترتيب قوي: المطابقة التامة أولاً، ثم البداية، ثم الاحتواء
           const normName = normalizeArSearch(p.name || '');
           const normCode = normalizeArSearch(`${p.code || ''} ${p.barcode || ''}`);
           const normCat = normalizeArSearch(p.category || '');
+          const compactQ = compactSearch(normQ);
+          const compactName = compactSearch(normName);
+          const compactCode = compactSearch(normCode);
           let score = 0;
-          const escQ = normQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const wordMatchRe = new RegExp(`(?:^|\\s)${escQ}(?:\\s|$)`);
-          if (normName === normQ || normCode.trim() === normQ) score += 1000;
-          else if (wordMatchRe.test(normName)) score += 900;
-          else if (normName.startsWith(normQ)) score += 600;
-          else if (normName.includes(normQ)) score += 350;
-          if (normCode.includes(normQ)) score += (normQ.length >= 4 ? 450 : 80);
+          if (normName === normQ || compactName === compactQ) score += 10000;
+          else if (normCode.trim() === normQ || compactCode === compactQ) score += 9500;
+          else if (normName.startsWith(normQ) || compactName.startsWith(compactQ)) score += 8000;
+          else if (normName.split(' ').some(w => w.startsWith(normQ))) score += 7000;
+          else if (normName.includes(normQ) || compactName.includes(compactQ)) score += 5000;
+          else if (normCode.includes(normQ)) score += 3000;
+          else if (normCat.includes(normQ)) score += 1000;
           for (const tok of tokens) {
-            if (normName.startsWith(tok)) score += 140;
-            else if (normName.includes(tok)) score += 90;
-            else if (normCat.includes(tok)) score += 40;
+            if (normName === tok) score += 500;
+            else if (normName.startsWith(tok)) score += 300;
+            else if (normName.includes(tok)) score += 150;
+            else if (normCat.includes(tok)) score += 50;
             else score += 10;
           }
+          score += Math.max(0, 100 - normName.length);
           if (isProductAvailable(p)) score += 25;
           searchScores.set(p.id, score);
           return true;
