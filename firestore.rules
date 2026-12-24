@@ -41,7 +41,30 @@ service cloud.firestore {
           && request.resource.data.items is list
           && request.resource.data.items.size() >= 1
           && request.resource.data.items.size() <= 50;
-        allow update, delete: if request.auth != null;
+        // طلب إلغاء من العميل: تعديل حقول طلب الإلغاء بس، من غير قراءة أو حذف أو تغيير حالة
+        allow update: if request.auth != null
+          || (resource.data.status in ['new', 'pending']
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['cancelRequestStatus', 'cancelRequestedAt', 'updatedAt'])
+            && request.resource.data.cancelRequestStatus == 'pending');
+        allow delete: if request.auth != null;
+      }
+
+      // 🔐 تتبع الطلب بكود سري: جلب مستند واحد بالكود بس، من غير قائمة ولا حذف
+      match /order_tracking/{trackingCode} {
+        allow get: if trackingCode.size() >= 10 && trackingCode.size() <= 20;
+        allow list: if false;
+        allow create: if trackingCode.matches('TRK-[A-Z0-9]{4}-[A-Z0-9]{4}')
+          && request.resource.data.trackingCode == trackingCode
+          && request.resource.data.status in ['new', 'pending']
+          && request.resource.data.items is list
+          && request.resource.data.items.size() <= 50;
+        allow update: if request.auth != null
+          || (resource.data.status in ['new', 'pending']
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['cancelRequestStatus', 'cancelRequestedAt', 'updatedAt'])
+            && request.resource.data.cancelRequestStatus == 'pending');
+        allow delete: if request.auth != null;
       }
 
       // 🎟️ الكوبونات: القراءة للزوار عند الدفع، والتعديل والحذف للمسؤول المصرح له فقط

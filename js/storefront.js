@@ -1191,7 +1191,7 @@
   }
 
   function renderCategoryPills() {
-    const wrap = document.getElementById('category-pills');
+    const wrap = document.getElementById('category-select');
     if (!wrap) return;
     const baseList = getStoreVisibleProducts();
     const productCats = Array.from(new Set(baseList.map(p => (p.category || '').trim()).filter(Boolean)));
@@ -1207,20 +1207,10 @@
       state.activeCategory = 'الكل';
     }
 
-    wrap.innerHTML = categories.map(cat => {
-      const active = state.activeCategory === cat;
-      const isNewPill = cat === '🔥 وصل حديثاً';
-      const activeStyle = isNewPill
-        ? 'bg-rose-600 text-white shadow-sm'
-        : 'bg-slate-900 text-white shadow-sm';
-      const idleStyle = isNewPill
-        ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:border-rose-400'
-        : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-400';
-      return `
-        <button onclick="filterByCategory('${escapeHTML(cat)}')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition shrink-0 ${active ? activeStyle : idleStyle}">
-          ${escapeHTML(cat)}
-        </button>`;
-    }).join('');
+    wrap.innerHTML = categories.map(cat =>
+      `<option value="${escapeHTML(cat)}" ${state.activeCategory === cat ? 'selected' : ''}>${escapeHTML(cat)}</option>`
+    ).join('');
+    wrap.value = state.activeCategory;
   }
 
   function filterByCategory(cat) {
@@ -2694,6 +2684,44 @@
     document.getElementById('pd-cod-form-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function generateTrackingCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(8);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 256);
+    const part = Array.from(bytes, b => chars[b % chars.length]).join('');
+    return `TRK-${part.slice(0, 4)}-${part.slice(4)}`;
+  }
+  function normalizePhoneDigits(v) {
+    return String(v || '').replace(/\D/g, '').replace(/^20(?=1)/, '');
+  }
+  async function trackingPhoneHash(code, phone) {
+    const raw = `${String(code || '').toUpperCase()}|${normalizePhoneDigits(phone)}`;
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+    } catch (_) { return ''; }
+  }
+  async function saveTrackingDoc(db, orderPayload) {
+    if (!db || !orderPayload.trackingCode) return;
+    const doc = {
+      orderId: String(orderPayload.id), orderNumber: orderPayload.orderNumber || orderPayload.id,
+      trackingCode: orderPayload.trackingCode,
+      phoneHash: await trackingPhoneHash(orderPayload.trackingCode, orderPayload.phone1),
+      customerName: orderPayload.customerName || '', city: orderPayload.city || '',
+      status: orderPayload.status || 'new', cancelRequestStatus: orderPayload.cancelRequestStatus || '',
+      date: orderPayload.date || orderPayload.createdAt || '', createdAt: orderPayload.createdAt || '',
+      discountAmount: orderPayload.discountAmount || 0,
+      deliveryFee: orderPayload.deliveryFee ?? orderPayload.shippingFee ?? 0,
+      grandTotal: orderPayload.grandTotal ?? orderPayload.total ?? 0,
+      subtotal: orderPayload.subtotal || 0, isPrepaidShipping: Boolean(orderPayload.isPrepaidShipping),
+      prepaidShipping: orderPayload.prepaidShipping || 0, codDueAmount: orderPayload.codDueAmount || 0,
+      items: (orderPayload.items || []).map(i => ({ name: i.name || '', size: i.size || '', color: i.color || '', qty: Number(i.qty) || 1, price: Number(i.price || i.unitPrice) || 0 })),
+      updatedAt: new Date().toISOString()
+    };
+    await db.collection('order_tracking').doc(orderPayload.trackingCode).set(doc, { merge: true });
+  }
+
   async function saveOrderToFirestore(orderPayload) {
     // 🛡️ حماية ضد السبام وإغراق المتجر بطلبات متكررة (Rate Limiting: طلب كل 15 ثانية كحد أقصى)
     try {
@@ -2853,6 +2881,7 @@
         await BayanIDB.setOrder(orderPayload);
       }
     } catch (_) { }
+    try { await saveTrackingDoc(db, orderPayload); } catch (e) { console.warn('tracking doc', e); }
     // إشعار تليجرام فوري للتاجر إن كان مفعّلاً في الإعدادات
     if (state.settings.tgBotToken && state.settings.tgChatId) {
       const text = `🛒 طلب أونلاين جديد (${orderPayload.id})\n👤 العميل: ${orderPayload.customerName}\n📞 الهاتف: ${orderPayload.phone1}\n📍 المنطقة: ${orderPayload.city}\n💰 الإجمالي: ${orderPayload.grandTotal} ج.م`;
@@ -2905,6 +2934,8 @@
       shop_id: state.shopId,
       id: orderId,
       orderNumber: Number(orderId) || 1,
+      trackingCode: generateTrackingCode(),
+      cancelRequestStatus: '',
       customerName: name,
       phone1,
       phone2,
@@ -3477,6 +3508,8 @@
       shop_id: state.shopId,
       id: orderId,
       orderNumber: Number(orderId) || 1,
+      trackingCode: generateTrackingCode(),
+      cancelRequestStatus: '',
       customerName: name,
       phone1,
       phone2,
@@ -3560,6 +3593,7 @@
   function showOrderSuccessModal(order) {
     const bd = resolveStoreOrderPrepaid(order);
     document.getElementById('success-order-id').textContent = order.id;
+    const _tc = document.getElementById('success-tracking-code'); if (_tc) _tc.textContent = order.trackingCode || '';
     document.getElementById('success-order-name').textContent = order.customerName;
     document.getElementById('success-order-total').textContent = bd.isPrepaid
       ? `${formatEGP(bd.codDue)} (المتبقي عند الاستلام • شحن مقدم -${formatEGP(bd.prepaidShip)})`
@@ -3576,6 +3610,7 @@
         : `💰 الإجمالي النهائي: ${formatEGP(order.grandTotal)}`;
       const msg = `مرحباً ${state.settings.storeName || 'المتجر'} 👋\n` +
         `أريد تأكيد طلبي الجديد رقم: #${order.orderNumber || order.id}\n` +
+        (order.trackingCode ? `🔐 كود التتبع السري: ${order.trackingCode}\n` : '') +
         `👤 الاسم: ${order.customerName}\n` +
         `📱 الموبايل: ${order.phone1 || ''}\n` +
         `📍 العنوان: ${order.city || ''} - ${order.address || ''}\n` +
@@ -3602,77 +3637,30 @@
     document.getElementById('track-order-modal').classList.remove('hidden');
   }
 
-  async function cancelAndDeleteCustomerOrder(orderId) {
+  let _trackUnsubscribe = null;
+  async function requestOrderCancellation(orderId, trackingCode) {
     if (!orderId) return;
-    if (!confirm(`هل أنت متأكد من إلغاء وحذف الطلب #${orderId}؟\nسيتم حذفه نهائياً وإعادة القطع للمخزون.`)) return;
+    if (!confirm(`هل تريد إرسال طلب إلغاء للطلب #${orderId}؟\nسيصل الطلب للمحل للمراجعة، ولن يُلغى الطلب إلا بعد موافقة المحل.`)) return;
     const db = typeof getBayanDb === 'function' ? getBayanDb() : null;
-    const rawFs = (window.firebase && typeof window.firebase.firestore === 'function') ? window.firebase.firestore() : null;
-    if (!db) {
-      showToast('⚠️ تعذر الاتصال بالخادم حالياً', 'error');
-      return;
-    }
+    if (!db) { showToast('⚠️ تعذر الاتصال بالخادم حالياً', 'error'); return; }
     try {
-      const orderRef = db.collection('orders').doc(orderId);
-      if (rawFs && typeof rawFs.runTransaction === 'function') {
-        await rawFs.runTransaction(async (tx) => {
-          const snap = await tx.get(orderRef);
-          if (!snap.exists) throw new Error('الطلب غير موجود أو تم حذفه مسبقاً');
-          const ord = snap.data() || {};
-          if (!['new', 'pending', ''].includes(String(ord.status || 'new'))) {
-            throw new Error('⚠️ لا يمكن حذف الطلب بعد بدء التجهيز أو الشحن');
-          }
-          const items = Array.isArray(ord.items) ? ord.items : [];
-          if (!ord.stockRestored && items.length > 0) {
-            const grouped = new Map();
-            for (const it of items) {
-              if (!it || !it.productId) continue;
-              if (!grouped.has(it.productId)) grouped.set(it.productId, []);
-              grouped.get(it.productId).push(it);
-            }
-            const reads = [];
-            for (const [productId, prodItems] of grouped.entries()) {
-              const prodRef = db.collection('products').doc(productId);
-              const pSnap = await tx.get(prodRef);
-              reads.push({ prodRef, pSnap, prodItems });
-            }
-            for (const { prodRef, pSnap, prodItems } of reads) {
-              if (!pSnap.exists) continue;
-              const d = pSnap.data() || {};
-              let liveStock = Math.max(0, Number(d.stock ?? d.stockQty ?? 0));
-              const hasVariants = d.variantsStock && typeof d.variantsStock === 'object' && Object.keys(d.variantsStock).length > 0;
-              const vCopy = hasVariants ? { ...d.variantsStock } : null;
-              for (const it of prodItems) {
-                const q = Math.max(1, Number(it.qty) || 1);
-                const normSize = (it.size && it.size !== '-') ? String(it.size).trim() : 'موحد';
-                const normColor = (it.color && it.color !== '-') ? String(it.color).trim() : 'قياسي';
-                const exactKey = `${normSize}|${normColor}`;
-                if (hasVariants && vCopy[exactKey] !== undefined) {
-                  vCopy[exactKey] = Math.max(0, (Number(vCopy[exactKey]) || 0) + q);
-                }
-                liveStock += q;
-              }
-              const finalStock = hasVariants
-                ? Object.values(vCopy).reduce((s, val) => s + Math.max(0, Number(val) || 0), 0)
-                : liveStock;
-              const upd = { stock: finalStock, stockQty: finalStock, inStock: finalStock > 0, updatedAt: new Date().toISOString() };
-              if (hasVariants) upd.variantsStock = vCopy;
-              tx.set(prodRef, upd, { merge: true });
-            }
-          }
-          tx.delete(orderRef);
-        });
-      } else {
-        await orderRef.delete();
+      const upd = { cancelRequestStatus: 'pending', cancelRequestedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      await db.collection('orders').doc(String(orderId)).update(upd);
+      if (trackingCode) {
+        try { await db.collection('order_tracking').doc(trackingCode).update(upd); } catch (_) { }
       }
-      showToast(`🗑️ تم إلغاء وحذف الطلب #${orderId} وإعادة المخزون بنجاح`);
+      showToast('✅ وصل طلب الإلغاء للمحل، وسيتم مراجعته');
       const form = document.querySelector('#track-order-modal form');
       if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
     } catch (err) {
-      showToast(err && err.message ? err.message : 'تعذر حذف الطلب حالياً', 'error');
+      showToast('تعذر إرسال طلب الإلغاء حالياً، تواصل مع المحل واتساب', 'error');
     }
   }
+  // توافق مع أي زر قديم: لا حذف فوري بعد الآن
+  async function cancelAndDeleteCustomerOrder(orderId) { return requestOrderCancellation(orderId, ''); }
 
   function closeTrackOrderModal() {
+    if (_trackUnsubscribe) { try { _trackUnsubscribe(); } catch (_) { } _trackUnsubscribe = null; }
     document.getElementById('track-order-modal').classList.add('hidden');
   }
 
@@ -3694,14 +3682,27 @@
       const qClean = q.replace(/^#/, '').trim();
       const qUpper = qClean.toUpperCase();
 
-      // Direct doc lookup by Order ID, then verify the registered phone matches
-      const byIdDoc = await db.collection('orders').doc(qUpper).get();
-      if (byIdDoc.exists) {
-        const data = byIdDoc.data() || {};
-        const digits = (v) => String(v || '').replace(/\D/g, '').replace(/^20(?=1)/, '');
-        const entered = digits(phone);
-        if (entered && (digits(data.phone1) === entered || digits(data.phone2) === entered)) {
-          foundMap.set(byIdDoc.id, { id: byIdDoc.id, ...data });
+      const entered = normalizePhoneDigits(phone);
+      // 1) كود التتبع السري أولاً
+      if (/^TRK-?[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(qUpper)) {
+        const code = qUpper.includes('-') ? qUpper : `TRK-${qUpper.slice(3, 7)}-${qUpper.slice(7)}`;
+        const tDoc = await db.collection('order_tracking').doc(code).get();
+        if (tDoc.exists) {
+          const data = tDoc.data() || {};
+          const hash = await trackingPhoneHash(code, phone);
+          if (entered && hash && data.phoneHash === hash) {
+            foundMap.set(data.orderId || tDoc.id, { id: data.orderId || tDoc.id, ...data, _trackingDocId: tDoc.id });
+          }
+        }
+      }
+      // 2) رقم الطلب مع الموبايل (للطلبات القديمة بدون كود)
+      if (!foundMap.size) {
+        const byIdDoc = await db.collection('orders').doc(qUpper).get();
+        if (byIdDoc.exists) {
+          const data = byIdDoc.data() || {};
+          if (entered && (normalizePhoneDigits(data.phone1) === entered || normalizePhoneDigits(data.phone2) === entered)) {
+            foundMap.set(byIdDoc.id, { id: byIdDoc.id, ...data });
+          }
         }
       }
 
@@ -3808,19 +3809,41 @@
                       <span class="text-emerald-700">${formatEGP(ord.grandTotal ?? ord.total ?? 0)}</span>
                     </div>`;
           })()}
-                ${['new', 'pending', ''].includes(String(ord.status || 'new')) ? `
-                <div class="pt-2.5 mt-2 border-t border-slate-200 flex justify-end">
-                  <button type="button" onclick="cancelAndDeleteCustomerOrder('${escapeHTML(ord.id)}')"
+                ${ord.cancelRequestStatus === 'pending' ? `
+                <div class="pt-2.5 mt-2 border-t border-slate-200 text-center text-xs font-extrabold text-amber-700 bg-amber-50 rounded-xl py-2">⏳ طلب الإلغاء وصل للمحل وقيد المراجعة</div>` : ''}
+                ${ord.cancelRequestStatus === 'rejected' ? `
+                <div class="pt-2.5 mt-2 border-t border-slate-200 text-center text-xs font-extrabold text-slate-600 bg-slate-100 rounded-xl py-2">طلب الإلغاء لم تتم الموافقة عليه، تواصل مع المحل واتساب</div>` : ''}
+                <div class="pt-2.5 mt-2 border-t border-slate-200 flex flex-wrap justify-between gap-2">
+                  ${formatWhatsAppNumber(state.settings.whatsappNumber) ? `<a target="_blank" rel="noopener" href="https://wa.me/${formatWhatsAppNumber(state.settings.whatsappNumber)}?text=${encodeURIComponent('مرحباً، أسأل عن طلبي رقم #' + (ord.orderNumber || ord.id))}" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1.5"><i class="fa-brands fa-whatsapp"></i><span>اسأل عن طلبك واتساب</span></a>` : '<span></span>'}
+                  ${['new', 'pending', ''].includes(String(ord.status || 'new')) && ord.cancelRequestStatus !== 'pending' ? `
+                  <button type="button" onclick="requestOrderCancellation('${escapeHTML(ord.id)}','${escapeHTML(ord.trackingCode || ord._trackingDocId || '')}')"
                     class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition flex items-center gap-1.5">
-                    <i class="fa-solid fa-trash-can"></i>
-                    <span>إلغاء وحذف الطلب</span>
-                  </button>
-                </div>` : ''}
+                    <i class="fa-solid fa-ban"></i>
+                    <span>طلب إلغاء الطلب</span>
+                  </button>` : ''}
+                </div>
               </div>
             </div>
             </div>
           </details>`;
       }).join('') + `</div>`;
+      // تحديث حي: أي تغيير حالة من اللوحة يسمع على طول
+      if (_trackUnsubscribe) { try { _trackUnsubscribe(); } catch (_) { } _trackUnsubscribe = null; }
+      const liveOrd = matches[0];
+      if (liveOrd) {
+        const liveRef = liveOrd._trackingDocId
+          ? db.collection('order_tracking').doc(liveOrd._trackingDocId)
+          : db.collection('orders').doc(String(liveOrd.id));
+        let firstSnap = true;
+        _trackUnsubscribe = liveRef.onSnapshot(snap => {
+          if (firstSnap) { firstSnap = false; return; }
+          if (!snap.exists) return;
+          const form = document.querySelector('#track-order-modal form');
+          if (form && !document.getElementById('track-order-modal').classList.contains('hidden')) {
+            form.dispatchEvent(new Event('submit', { cancelable: true }));
+          }
+        }, () => { });
+      }
     } catch (err) {
       console.error('Track order error:', err);
       area.innerHTML = '<div class="text-center py-6 text-xs text-rose-600 font-bold">تعذر الاتصال بالخادم حالياً، يرجى المحاولة لاحقاً</div>';
@@ -4017,6 +4040,7 @@
     closeOrderSuccessModal,
     openTrackOrderModal,
     cancelAndDeleteCustomerOrder,
+    requestOrderCancellation,
     closeTrackOrderModal,
     searchTrackOrder,
     toggleWishlist,

@@ -3,7 +3,7 @@
  * ⚡ Service Worker لمتجر ولوحة تحكم بَيَان ستور (PWA Offline + Instant Speed)
  * =========================================================================
  */
-const CACHE_NAME = 'bayan-store-pwa-v5.7.21';
+const CACHE_NAME = 'bayan-store-pwa-v5.7.22';
 const CORE_SHELL_URLS = [
   './',
   './index.html',
@@ -15,16 +15,16 @@ const CORE_SHELL_URLS = [
   './icons/icon-512.png',
   './icons/admin-192.png',
   './icons/admin-512.png',
-  './js/firebase_config.js?v=5.7.21',
-  './js/pwa_install.js?v=5.7.21',
-  './js/storefront.js?v=5.7.21',
-  './js/storefront_drawer.js?v=5.7.21',
-  './js/abandoned_cart_tracker.js?v=5.7.21',
-  './js/admin_categories.js?v=5.7.21',
-  './js/admin_media_tools.js?v=5.7.21',
-  './js/admin_bulk_media.js?v=5.7.21',
-  './js/admin_visibility.js?v=5.7.21',
-  './js/admin_crm_abandoned.js?v=5.7.21'
+  './js/firebase_config.js?v=5.7.22',
+  './js/pwa_install.js?v=5.7.22',
+  './js/storefront.js?v=5.7.22',
+  './js/storefront_drawer.js?v=5.7.22',
+  './js/abandoned_cart_tracker.js?v=5.7.22',
+  './js/admin_categories.js?v=5.7.22',
+  './js/admin_media_tools.js?v=5.7.22',
+  './js/admin_bulk_media.js?v=5.7.22',
+  './js/admin_visibility.js?v=5.7.22',
+  './js/admin_crm_abandoned.js?v=5.7.22'
 ];
 
 self.addEventListener('install', (event) => {
