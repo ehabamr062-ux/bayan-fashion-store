@@ -2,98 +2,183 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 🔒 منع الوصول العشوائي لجذر قاعدة البيانات أو أي مسار غير معرّف
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function validShopId(shopId) {
+      return shopId.size() >= 3 && shopId.size() <= 64;
+    }
+
+    function validTrackingCode(code) {
+      return code.matches('TRK-[A-Z0-9]{4}-[A-Z0-9]{4}');
+    }
+
+    function cancelRequestOnly() {
+      return resource.data.get('status', 'new') in ['new', 'pending']
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['cancelRequestStatus', 'cancelRequestedAt', 'updatedAt'])
+        && request.resource.data.cancelRequestStatus == 'pending';
+    }
+
+    function validNewOrder() {
+      return request.resource.data.customerName is string
+        && request.resource.data.customerName.size() >= 2
+        && request.resource.data.customerName.size() <= 120
+        && request.resource.data.phone1 is string
+        && request.resource.data.phone1.size() >= 8
+        && request.resource.data.phone1.size() <= 20
+        && request.resource.data.grandTotal is number
+        && request.resource.data.grandTotal >= 0
+        && (!('subtotal' in request.resource.data)
+          || (request.resource.data.subtotal is number && request.resource.data.subtotal >= 0))
+        && (!('discountAmount' in request.resource.data)
+          || (request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0))
+        && (!('deliveryFee' in request.resource.data)
+          || (request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0))
+        && request.resource.data.get('status', 'new') in ['new', 'pending']
+        && !('posInvoiceNo' in request.resource.data)
+        && request.resource.data.items is list
+        && request.resource.data.items.size() >= 1
+        && request.resource.data.items.size() <= 50;
+    }
+
+    function validNewTracking(code) {
+      return validTrackingCode(code)
+        && request.resource.data.trackingCode == code
+        && request.resource.data.get('status', 'new') in ['new', 'pending']
+        && request.resource.data.phoneHash is string
+        && request.resource.data.phoneHash.size() == 64
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 50;
+    }
+
+    // أي مسار غير معرّف تحت مقفول افتراضياً.
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // 🏪 عزل بيانات كل متجر تحت shops/{shopId} (Multi-Tenant)
-    match /shops/{shopId} {
-      // قراءة المتجر الصالح متاحة للعرض، والكتابة للمسؤول المصرح له فقط
-      allow read: if shopId.size() >= 3 && shopId.size() <= 64;
-      allow write: if request.auth != null && shopId.size() >= 3 && shopId.size() <= 64;
+    // الكود الحالي في v5.7.22 بيحفظ التتبع في order_tracking في الجذر.
+    // الزائر يقدر يجلب مستنداً واحداً بالكود السري الكامل بس، ومفيش قائمة.
+    match /order_tracking/{trackingCode} {
+      allow get: if validTrackingCode(trackingCode);
+      allow list: if signedIn();
+      allow create: if signedIn() || validNewTracking(trackingCode);
+      allow update: if signedIn() || cancelRequestOnly();
+      allow delete: if signedIn();
+    }
 
-      // 📦 المنتجات: القراءة عامة للمتجر، والكتابة والحذف للمسؤول المصرح له فقط
+    // بيانات داخلية في الجذر، للوحة المسجلة في Firebase بس.
+    match /meta/{metaId} {
+      allow read, write: if signedIn();
+    }
+
+    match /shops/{shopId} {
+      allow read: if validShopId(shopId);
+      allow write: if signedIn() && validShopId(shopId);
+
       match /products/{productId} {
         allow read: if true;
-        allow create, update: if request.auth != null
+        allow create: if signedIn()
           && request.resource.data.keys().size() <= 60
-          && (!('price' in request.resource.data) || (request.resource.data.price is number && request.resource.data.price >= 0))
-          && (!('stock' in request.resource.data) || (request.resource.data.stock is number && request.resource.data.stock >= 0));
-        allow delete: if request.auth != null;
+          && request.resource.data.get('price', 0) is number
+          && request.resource.data.get('price', 0) >= 0
+          && request.resource.data.get('stock', 0) is number
+          && request.resource.data.get('stock', 0) >= 0;
+        allow update: if signedIn()
+          || (
+            // خصم مخزون عند إتمام طلب الزائر: حقول المخزون بس.
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'stock', 'stockQty', 'inStock', 'dailySoldDate',
+              'dailySoldCount', 'variantsStock', 'updatedAt'
+            ])
+            && request.resource.data.get('stock', 0) is number
+            && request.resource.data.get('stock', 0) >= 0
+            && request.resource.data.get('stockQty', 0) is number
+            && request.resource.data.get('stockQty', 0) >= 0
+            && request.resource.data.get('stock', 0) <= resource.data.get('stock', 0)
+            && request.resource.data.get('stockQty', 0) <= resource.data.get('stockQty', 0)
+          )
+          || (
+            // إرسال تقييم عميل: حقل التقييمات بس، وأحدث تقييم قيد المراجعة.
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reviews'])
+            && request.resource.data.reviews is list
+            && request.resource.data.reviews.size() >= 1
+            && request.resource.data.reviews.size() <= 1000
+            && request.resource.data.reviews[0].get('status', '') == 'pending'
+          );
+        allow delete: if signedIn();
       }
 
-      // 🛒 الطلبات: الزوار يمكنهم إنشاء طلب جديد فقط ببيانات سليمة، وأي قراءة/تعديل/حذف للمسؤول المصرح له فقط
       match /orders/{orderId} {
-        allow read: if request.auth != null;
-        allow create: if request.resource.data.customerName is string
-          && request.resource.data.customerName.size() >= 2
-          && request.resource.data.customerName.size() <= 120
-          && request.resource.data.phone1 is string
-          && request.resource.data.phone1.size() >= 8
-          && request.resource.data.grandTotal is number
-          && request.resource.data.grandTotal >= 0
-          && (!('subtotal' in request.resource.data) || (request.resource.data.subtotal is number && request.resource.data.subtotal >= 0))
-          && (!('discountAmount' in request.resource.data) || (request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0))
-          && (!('deliveryFee' in request.resource.data) || (request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0))
-          && (!('status' in request.resource.data) || request.resource.data.status in ['new', 'pending'])
-          && !('posInvoiceNo' in request.resource.data)
-          && request.resource.data.items is list
-          && request.resource.data.items.size() >= 1
-          && request.resource.data.items.size() <= 50;
-        // طلب إلغاء من العميل: تعديل حقول طلب الإلغاء بس، من غير قراءة أو حذف أو تغيير حالة
-        allow update: if request.auth != null
-          || (resource.data.status in ['new', 'pending']
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['cancelRequestStatus', 'cancelRequestedAt', 'updatedAt'])
-            && request.resource.data.cancelRequestStatus == 'pending');
-        allow delete: if request.auth != null;
+        // الزائر لا يقرأ الطلبات ولا يحذفها مباشرة.
+        allow get, list: if signedIn();
+        allow create: if signedIn() || validNewOrder();
+        // الزائر يقدر يبعت طلب إلغاء بس، من غير حذف أو تغيير حالة الطلب.
+        allow update: if signedIn() || cancelRequestOnly();
+        allow delete: if signedIn();
       }
 
-      // 🔐 تتبع الطلب بكود سري: جلب مستند واحد بالكود بس، من غير قائمة ولا حذف
+      // نفس حماية التتبع لو اتنقلت المجموعة تحت المحل مستقبلاً.
       match /order_tracking/{trackingCode} {
-        allow get: if trackingCode.size() >= 10 && trackingCode.size() <= 20;
-        allow list: if false;
-        allow create: if trackingCode.matches('TRK-[A-Z0-9]{4}-[A-Z0-9]{4}')
-          && request.resource.data.trackingCode == trackingCode
-          && request.resource.data.status in ['new', 'pending']
-          && request.resource.data.items is list
-          && request.resource.data.items.size() <= 50;
-        allow update: if request.auth != null
-          || (resource.data.status in ['new', 'pending']
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['cancelRequestStatus', 'cancelRequestedAt', 'updatedAt'])
-            && request.resource.data.cancelRequestStatus == 'pending');
-        allow delete: if request.auth != null;
+        allow get: if validTrackingCode(trackingCode);
+        allow list: if signedIn();
+        allow create: if signedIn() || validNewTracking(trackingCode);
+        allow update: if signedIn() || cancelRequestOnly();
+        allow delete: if signedIn();
       }
 
-      // 🎟️ الكوبونات: القراءة للزوار عند الدفع، والتعديل والحذف للمسؤول المصرح له فقط
       match /coupons/{couponId} {
         allow read: if true;
-        allow create, update: if request.auth != null
-          && (!('value' in request.resource.data) || (request.resource.data.value is number && request.resource.data.value >= 0))
-          && (!('maxUses' in request.resource.data) || (request.resource.data.maxUses is number && request.resource.data.maxUses >= 0));
-        allow delete: if request.auth != null;
+        allow create, delete: if signedIn();
+        allow update: if signedIn()
+          || (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['usedCount', 'updatedAt'])
+            && request.resource.data.usedCount == resource.data.get('usedCount', 0) + 1
+          );
       }
 
-      // ⚙️ الإعدادات وآراء العملاء: القراءة للواجهة والكتابة للمسؤول المصرح له فقط
       match /settings/{settingId} {
-        allow read: if true;
-        allow write: if request.auth != null;
+        // إعدادات العرض عامة، لكن مستند الأمان اللي فيه PIN للمسجل بس.
+        allow get: if settingId != 'security' || signedIn();
+        allow list: if signedIn();
+        allow create: if signedIn()
+          || (
+            settingId == 'counters'
+            && request.resource.data.keys().hasOnly(['lastOrderNumber', 'updatedAt'])
+            && request.resource.data.lastOrderNumber == 1
+          );
+        allow update: if signedIn()
+          || (
+            settingId == 'counters'
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['lastOrderNumber', 'updatedAt'])
+            && request.resource.data.lastOrderNumber
+              == resource.data.get('lastOrderNumber', 0) + 1
+          );
+        allow delete: if signedIn();
       }
 
       match /testimonials/{testiId} {
         allow read: if true;
-        allow write: if request.auth != null;
+        allow write: if signedIn();
       }
 
-      // 📊 البيانات الداخلية والسلات المتروكة: للمسؤول المصرح له فقط
       match /meta/{metaId} {
-        allow read, write: if request.auth != null;
+        // السلة المتروكة: الزائر يكتب ويجلب مستنده المفرد بس، والقائمة للوحة.
+        allow get: if metaId.matches('abandoned_.+') || signedIn();
+        allow list: if signedIn();
+        allow create, update: if signedIn()
+          || (
+            metaId.matches('abandoned_.+')
+            && request.resource.data.get('docType', '') == 'abandoned_cart'
+          );
+        allow delete: if signedIn();
       }
 
       match /abandoned_carts/{cartId} {
-        allow read, write: if request.auth != null;
+        allow read, write: if signedIn();
       }
     }
   }

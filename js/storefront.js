@@ -2886,7 +2886,11 @@
         await BayanIDB.setOrder(orderPayload);
       }
     } catch (_) { }
-    try { await saveTrackingDoc(db, orderPayload); } catch (e) { console.warn('tracking doc', e); }
+    try { await saveTrackingDoc(db, orderPayload); } catch (e) {
+      console.warn('tracking doc, retrying once', e);
+      try { await new Promise(r => setTimeout(r, 1200)); await saveTrackingDoc(db, orderPayload); }
+      catch (e2) { console.warn('tracking doc retry failed; admin backfill will create it', e2); }
+    }
     // إشعار تليجرام فوري للتاجر إن كان مفعّلاً في الإعدادات
     if (state.settings.tgBotToken && state.settings.tgChatId) {
       const text = `🛒 طلب أونلاين جديد (${orderPayload.id})\n👤 العميل: ${orderPayload.customerName}\n📞 الهاتف: ${orderPayload.phone1}\n📍 المنطقة: ${orderPayload.city}\n💰 الإجمالي: ${orderPayload.grandTotal} ج.م`;
@@ -3688,26 +3692,37 @@
       const qUpper = qClean.toUpperCase();
 
       const entered = normalizePhoneDigits(phone);
-      // 1) كود التتبع السري أولاً
+      // 1) كود التتبع السري أولاً (جلب مستند واحد بالكود، من غير قائمة)
       if (/^TRK-?[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(qUpper)) {
         const code = qUpper.includes('-') ? qUpper : `TRK-${qUpper.slice(3, 7)}-${qUpper.slice(7)}`;
-        const tDoc = await db.collection('order_tracking').doc(code).get();
-        if (tDoc.exists) {
-          const data = tDoc.data() || {};
-          const hash = await trackingPhoneHash(code, phone);
-          if (entered && hash && data.phoneHash === hash) {
-            foundMap.set(data.orderId || tDoc.id, { id: data.orderId || tDoc.id, ...data, _trackingDocId: tDoc.id });
+        try {
+          const tDoc = await db.collection('order_tracking').doc(code).get();
+          if (tDoc.exists) {
+            const data = tDoc.data() || {};
+            const hash = await trackingPhoneHash(code, phone);
+            if (entered && hash && data.phoneHash === hash) {
+              foundMap.set(data.orderId || tDoc.id, { id: data.orderId || tDoc.id, ...data, _trackingDocId: tDoc.id });
+            }
           }
+        } catch (trackErr) {
+          // مستند التتبع غير موجود/غير متاح: نكمل من غير ما البحث كله يقع
+          console.warn('tracking lookup', trackErr);
         }
       }
       // 2) رقم الطلب مع الموبايل (للطلبات القديمة بدون كود)
-      if (!foundMap.size) {
-        const byIdDoc = await db.collection('orders').doc(qUpper).get();
-        if (byIdDoc.exists) {
-          const data = byIdDoc.data() || {};
-          if (entered && (normalizePhoneDigits(data.phone1) === entered || normalizePhoneDigits(data.phone2) === entered)) {
-            foundMap.set(byIdDoc.id, { id: byIdDoc.id, ...data });
+      // قراءة الطلبات مباشرة ممنوعة للزائر في قواعد الأمان، فرفضها هنا
+      // معناه «لا توجد نتيجة» وليس عطلاً في الخادم.
+      if (!foundMap.size && !/^TRK-/.test(qUpper)) {
+        try {
+          const byIdDoc = await db.collection('orders').doc(qUpper).get();
+          if (byIdDoc.exists) {
+            const data = byIdDoc.data() || {};
+            if (entered && (normalizePhoneDigits(data.phone1) === entered || normalizePhoneDigits(data.phone2) === entered)) {
+              foundMap.set(byIdDoc.id, { id: byIdDoc.id, ...data });
+            }
           }
+        } catch (orderErr) {
+          if (!orderErr || orderErr.code !== 'permission-denied') throw orderErr;
         }
       }
 

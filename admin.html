@@ -10,13 +10,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.24">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.25">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.7.24">
+    <meta name="app-version" content="5.7.25">
     <meta name="robots" content="noindex, nofollow">
     <script>try{if(localStorage.getItem('bayan_admin_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(_){}</script>
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.24</title>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.25</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900;950&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.24">
+    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.25">
 
     <style>
         :root {
@@ -1836,7 +1836,7 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.7.24</span>
+                    title="إصدار لوحة التحكم الحالي">v5.7.25</span>
                 <label class="check-row" title="الصح = الوضع الداكن شغال" style="min-height:40px; padding:6px 12px; border-radius:12px; border:1px solid #475569; background:#f1f5f9;">
                     <input type="checkbox" id="adminDarkToggleCheck" onchange="toggleAdminDarkMode(this.checked)">
                     <span>🌙 الوضع الداكن</span>
@@ -3884,13 +3884,13 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-    <script src="js/firebase_config.js?v=5.7.24"></script>
-    <script src="js/pwa_install.js?v=5.7.24"></script>
-    <script src="js/admin_categories.js?v=5.7.24"></script>
-    <script src="js/admin_media_tools.js?v=5.7.24"></script>
-    <script src="js/admin_bulk_media.js?v=5.7.24"></script>
-    <script src="js/admin_visibility.js?v=5.7.24"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.7.24"></script>
+    <script src="js/firebase_config.js?v=5.7.25"></script>
+    <script src="js/pwa_install.js?v=5.7.25"></script>
+    <script src="js/admin_categories.js?v=5.7.25"></script>
+    <script src="js/admin_media_tools.js?v=5.7.25"></script>
+    <script src="js/admin_bulk_media.js?v=5.7.25"></script>
+    <script src="js/admin_visibility.js?v=5.7.25"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.7.25"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -4662,6 +4662,7 @@
         function searchIndexedAdminOrders(query) {
             if (!adminOrdersIndexedRows.length && (adminOrdersList || []).length) {
                 rebuildAdminOrdersSearchIndex();
+                backfillMissingTrackingDocs(adminOrdersList);
             }
             const q = normalizeOrderSearchText(query).replace(/^#/, '');
             if (!q) return adminOrdersIndexedRows.slice(0, 6).map(r => r.order);
@@ -7453,6 +7454,50 @@
             link.click();
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
+        }
+
+        // تعويض مستندات التتبع الناقصة: طلبات اتعملت قبل نشر قواعد التتبع
+        // ما اتعملش لها مستند order_tracking، فاللوحة (مسجلة دخول) تنشئه
+        // من بيانات الطلب مرة واحدة لكل كود في الجلسة.
+        const _trackingBackfillDone = new Set();
+        async function _adminTrackingPhoneHash(code, phone) {
+            const digits = String(phone || '').replace(/\D/g, '').replace(/^20(?=1)/, '');
+            try {
+                const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${String(code || '').toUpperCase()}|${digits}`));
+                return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+            } catch (_) { return ''; }
+        }
+        async function backfillMissingTrackingDocs(orders) {
+            const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
+            if (!db || !Array.isArray(orders)) return;
+            for (const o of orders) {
+                const code = o && o.trackingCode;
+                if (!code || o.isDeleted || _trackingBackfillDone.has(code)) continue;
+                _trackingBackfillDone.add(code);
+                try {
+                    const ref = db.collection('order_tracking').doc(code);
+                    const snap = await ref.get();
+                    if (snap.exists && (snap.data() || {}).phoneHash) continue;
+                    await ref.set({
+                        orderId: String(o.firestoreId || o.id || ''), orderNumber: o.orderNumber || o.id || '',
+                        trackingCode: code,
+                        phoneHash: await _adminTrackingPhoneHash(code, o.phone1),
+                        customerName: o.customerName || '', city: o.city || '',
+                        status: o.status || 'new', cancelRequestStatus: o.cancelRequestStatus || '',
+                        date: o.date || o.createdAt || '', createdAt: o.createdAt || '',
+                        discountAmount: o.discountAmount || 0,
+                        deliveryFee: o.deliveryFee ?? o.shippingFee ?? 0,
+                        grandTotal: o.grandTotal ?? o.total ?? 0,
+                        subtotal: o.subtotal || 0, isPrepaidShipping: Boolean(o.isPrepaidShipping),
+                        prepaidShipping: o.prepaidShipping || 0, codDueAmount: o.codDueAmount || 0,
+                        items: (o.items || []).map(i => ({ name: i.name || '', size: i.size || '', color: i.color || '', qty: Number(i.qty) || 1, price: Number(i.price || i.unitPrice) || 0 })),
+                        updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                } catch (e) {
+                    _trackingBackfillDone.delete(code);
+                    console.warn('tracking backfill', e);
+                }
+            }
         }
 
         // الاستماع اللحظي للطلبات مع دعم التنبيه الفوري
