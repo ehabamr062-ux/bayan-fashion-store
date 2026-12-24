@@ -3,7 +3,7 @@
  * ⚡ Service Worker لمتجر ولوحة تحكم بَيَان ستور (PWA Offline + Instant Speed)
  * =========================================================================
  */
-const CACHE_NAME = 'bayan-store-pwa-v5.7.14';
+const CACHE_NAME = 'bayan-store-pwa-v5.7.15';
 const CORE_SHELL_URLS = [
   './',
   './index.html',
@@ -80,9 +80,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first لصفحات HTML وملفات JS لضمان أحدث إصدار فور النشر، مع دعم الأوفلاين
+  // Network-first لصفحات HTML وملفات JS/CSS مع تجاوز كاش HTTP لضمان أحدث إصدار فور النشر، مع دعم الأوفلاين
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.ok && res.type === 'basic') {
           const copy = res.clone();

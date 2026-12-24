@@ -120,9 +120,23 @@
         if (!('serviceWorker' in navigator)) return;
         const isLocalhost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || '');
         if (window.location.protocol !== 'https:' && !isLocalhost) return;
-        navigator.serviceWorker.register('./sw.js', { scope: './' })
-            .then(() => {
+        // تحديث فوري: المتصفح ما يستخدمش كاش HTTP لملف الـSW، وفحص تحديث دوري
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let reloadedForUpdate = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (!hadController || reloadedForUpdate) return;
+            reloadedForUpdate = true;
+            window.location.reload();
+        });
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+            .then((reg) => {
                 console.log('⚡ Service Worker جاهز لدعم التثبيت والعمل السريع (PWA)');
+                const checkUpdate = () => { try { reg.update(); } catch (_) {} };
+                checkUpdate();
+                setInterval(checkUpdate, 60000);
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') checkUpdate();
+                });
             })
             .catch((err) => {
                 console.warn('SW registration note:', err && err.message ? err.message : err);
