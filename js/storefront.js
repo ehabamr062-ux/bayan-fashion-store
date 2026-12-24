@@ -1811,20 +1811,22 @@
               ${!outOfStock && showStockNums ? `<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">متاح ${effTotal}</span>` : ''}
             </div>
 
-            <div class="flex items-center gap-1.5">
-              <button onclick="openProductDetail('${escapeHTML(prod.id)}')" ${outOfStock ? 'disabled' : ''} class="flex-1 btn-brand py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1 disabled:opacity-50">
+            <div class="flex flex-col gap-1.5">
+              <button onclick="openProductDetail('${escapeHTML(prod.id)}')" ${outOfStock ? 'disabled' : ''} class="w-full btn-brand h-10 sm:h-11 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50">
                 <i class="fa-solid fa-bolt text-[11px]"></i>
                 <span>اطلب الآن</span>
               </button>
-              <button onclick="quickAddToCart('${escapeHTML(prod.id)}')" ${outOfStock ? 'disabled' : ''} class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 flex items-center justify-center transition shrink-0 disabled:opacity-50" title="أضف للسلة">
-                <i class="fa-solid fa-cart-plus text-sm"></i>
-              </button>
-              <button onclick="shareProduct('${escapeHTML(prod.id)}', 'whatsapp')" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-600 flex items-center justify-center transition shrink-0" title="مشاركة على واتساب">
-                <i class="fa-brands fa-whatsapp text-base"></i>
-              </button>
-              <button onclick="shareProduct('${escapeHTML(prod.id)}', 'facebook')" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-600 flex items-center justify-center transition shrink-0" title="مشاركة على فيسبوك">
-                <i class="fa-brands fa-facebook-f text-sm"></i>
-              </button>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="quickAddToCart('${escapeHTML(prod.id)}')" ${outOfStock ? 'disabled' : ''} class="card-btn-cart h-10 rounded-xl bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 flex items-center justify-center gap-1 transition disabled:opacity-50 text-[11px] font-extrabold" title="أضف للسلة" aria-label="أضف للسلة">
+                  <i class="fa-solid fa-cart-plus text-sm"></i><span>سلة</span>
+                </button>
+                <button onclick="shareProduct('${escapeHTML(prod.id)}', 'whatsapp')" class="card-btn-whatsapp h-10 rounded-xl bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-700 flex items-center justify-center gap-1 transition text-[11px] font-extrabold" title="مشاركة على واتساب" aria-label="مشاركة على واتساب">
+                  <i class="fa-brands fa-whatsapp text-base"></i><span>واتساب</span>
+                </button>
+                <button onclick="shareProduct('${escapeHTML(prod.id)}', 'facebook')" class="card-btn-facebook h-10 rounded-xl bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 flex items-center justify-center gap-1 transition text-[11px] font-extrabold" title="مشاركة على فيسبوك" aria-label="مشاركة على فيسبوك">
+                  <i class="fa-brands fa-facebook-f text-sm"></i><span>فيسبوك</span>
+                </button>
+              </div>
             </div>
           </div>
         </article>`;
@@ -2941,17 +2943,41 @@
     return url.toString();
   }
 
-  function shareProduct(productId, channel) {
+  async function getProductShareFile(prod) {
+    try {
+      const src = (state.currentProduct && String(state.currentProduct.id) === String(prod.id) && state.pdSelectedColor && prod.colorImages && prod.colorImages[state.pdSelectedColor])
+        || (Array.isArray(prod.images) && prod.images[0]) || '';
+      if (!src) return null;
+      const res = await fetch(src);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (!blob || !blob.size || !/^image\//.test(blob.type || '')) return null;
+      const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').split('+')[0];
+      return new File([blob], `${String(prod.name || 'product').replace(/[^\w\u0600-\u06FF-]+/g, '-')}.${ext}`, { type: blob.type });
+    } catch (_) { return null; }
+  }
+
+  async function shareProduct(productId, channel) {
     const prod = state.products.find(p => String(p.id) === String(productId)) || state.currentProduct;
     if (!prod) return;
     const link = getProductShareUrl(prod);
     const text = `${prod.name} - ${formatEGP(prod.price)}`;
+    // المشاركة الأصلية بالصورة: العميل يختار واتساب أو فيسبوك والصورة تروح مع الاسم والسعر واللينك
+    if (navigator.share) {
+      const file = await getProductShareFile(prod);
+      const withFile = file ? { title: prod.name, text: text + '\n' + link, files: [file] } : null;
+      if (withFile && (!navigator.canShare || navigator.canShare(withFile))) {
+        try { await navigator.share(withFile); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      if (channel !== 'whatsapp' && channel !== 'facebook') {
+        try { await navigator.share({ title: prod.name, text, url: link }); return; } catch (_) { return; }
+      }
+    }
     if (channel === 'whatsapp') {
-      window.open(`https://wa.me/?text=${encodeURIComponent(text + '\n' + link)}`, '_blank');
+      const img = (Array.isArray(prod.images) && /^https?:\/\//i.test(prod.images[0] || '')) ? '\n' + prod.images[0] : '';
+      window.open(`https://wa.me/?text=${encodeURIComponent(text + img + '\n' + link)}`, '_blank');
     } else if (channel === 'facebook') {
       window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`, '_blank');
-    } else if (navigator.share) {
-      navigator.share({ title: prod.name, text, url: link }).catch(() => {});
     }
   }
 
