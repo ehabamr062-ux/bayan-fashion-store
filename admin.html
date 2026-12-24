@@ -10,13 +10,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.23">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.24">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.7.23">
+    <meta name="app-version" content="5.7.24">
     <meta name="robots" content="noindex, nofollow">
     <script>try{if(localStorage.getItem('bayan_admin_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(_){}</script>
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.23</title>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.24</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900;950&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.23">
+    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.24">
 
     <style>
         :root {
@@ -162,6 +162,51 @@
         .btn-pin-submit:hover {
             background: var(--accent-blue);
         }
+
+        .firebase-auth-box {
+            margin-top: 16px;
+            padding: 14px;
+            border: 1.5px solid #bfdbfe;
+            border-radius: 14px;
+            background: #eff6ff;
+            text-align: right;
+        }
+        .firebase-auth-box label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 900;
+            color: #1e3a8a;
+            margin: 10px 0 5px;
+        }
+        .firebase-auth-box label:first-of-type { margin-top: 0; }
+        .firebase-auth-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 11px 12px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #0f172a;
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 10px;
+            font-family: inherit;
+            outline: none;
+        }
+        .firebase-auth-input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+        }
+        #firebaseAuthStatus {
+            font-size: 0.82rem;
+            font-weight: 900;
+            color: #92400e;
+            margin-top: 10px;
+            line-height: 1.6;
+        }
+        html[data-theme="dark"] .firebase-auth-box { background: #0f1a2e; border-color: #334a6b; }
+        html[data-theme="dark"] .firebase-auth-box label { color: #bfdbfe; }
+        html[data-theme="dark"] .firebase-auth-input { background: #0b1220; color: #f1f5f9; border-color: #334a6b; }
+        html[data-theme="dark"] #firebaseAuthStatus { color: #fcd34d; }
 
         /* الشريط العلوي */
         .admin-header {
@@ -1706,6 +1751,25 @@
                     style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #334155; padding: 4px;"
                     title="إظهار / إخفاء الرمز">👁️</button>
             </div>
+            <div class="firebase-auth-box" id="firebaseAuthBox">
+                <div style="font-weight:950;color:#1e3a8a;font-size:0.95rem;">🔥 تسجيل دخول Firebase للوحة</div>
+                <div style="font-size:0.8rem;font-weight:700;color:#334155;line-height:1.6;margin-top:4px;">
+                    أول مرة بس: اكتب إيميل وكلمة سر حساب اللوحة في Firebase، والجلسة هتتحفظ على الجهاز وبعدها الدخول بالـPIN بس زي ما هو.
+                </div>
+                <label for="adminFirebaseEmail">إيميل حساب اللوحة</label>
+                <input type="email" id="adminFirebaseEmail" class="firebase-auth-input" autocomplete="username"
+                    placeholder="admin@example.com" dir="ltr" style="text-align:left;"
+                    onkeydown="if(event.key==='Enter') verifyAdminPin()">
+                <label for="adminFirebasePassword">كلمة سر Firebase</label>
+                <input type="password" id="adminFirebasePassword" class="firebase-auth-input" autocomplete="current-password"
+                    placeholder="••••••••" dir="ltr" style="text-align:left;"
+                    onkeydown="if(event.key==='Enter') verifyAdminPin()">
+                <div id="firebaseAuthStatus">⏳ جاري فحص جلسة Firebase...</div>
+                <button type="button" id="firebaseSignOutBtn" onclick="signOutFirebaseAdmin()"
+                    style="display:none;background:none;border:none;color:#b91c1c;font-weight:900;font-size:0.85rem;cursor:pointer;margin-top:8px;text-decoration:underline;padding:0;">
+                    تسجيل خروج حساب Firebase من الجهاز ده
+                </button>
+            </div>
             <button type="button" class="btn-pin-submit" onclick="verifyAdminPin()"
                 style="background: linear-gradient(135deg, #059669, #047857) !important; box-shadow: 0 6px 18px rgba(5,150,105,0.35);">دخول
                 اللوحة 🚀</button>
@@ -1772,7 +1836,7 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.7.23</span>
+                    title="إصدار لوحة التحكم الحالي">v5.7.24</span>
                 <label class="check-row" title="الصح = الوضع الداكن شغال" style="min-height:40px; padding:6px 12px; border-radius:12px; border:1px solid #475569; background:#f1f5f9;">
                     <input type="checkbox" id="adminDarkToggleCheck" onchange="toggleAdminDarkMode(this.checked)">
                     <span>🌙 الوضع الداكن</span>
@@ -1786,6 +1850,11 @@
                     <span style="font-size: 0.9rem;">🟢</span>
                     <span>متصل بـ Firebase السحابي</span>
                 </div>
+                <button type="button" id="firebaseAuthBadge" onclick="handleFirebaseAuthBadgeClick()"
+                    title="حالة تسجيل دخول Firebase للوحة"
+                    style="display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 15px;border-radius:12px;border:1px solid #b45309;background:#fffbeb;color:#92400e;font-weight:800;font-size:0.85rem;white-space:nowrap;cursor:pointer;font-family:inherit;">
+                    🔥 Firebase: جاري الفحص
+                </button>
                 <a href="index.html" target="_blank" class="btn-header-link"
                     style="display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:8px 15px; border-radius:12px; border:1px solid #1e40af; background:linear-gradient(135deg, #2563eb, #1d4ed8); color:#ffffff; font-weight:800; font-size:0.85rem; text-decoration:none; white-space:nowrap; box-shadow:0 3px 10px rgba(37,99,235,0.35); transition:all 0.2s;">
                     <span>🌐</span>
@@ -3814,13 +3883,14 @@
     <!-- سكريبتات Firebase السحابية -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="js/firebase_config.js?v=5.7.23"></script>
-    <script src="js/pwa_install.js?v=5.7.23"></script>
-    <script src="js/admin_categories.js?v=5.7.23"></script>
-    <script src="js/admin_media_tools.js?v=5.7.23"></script>
-    <script src="js/admin_bulk_media.js?v=5.7.23"></script>
-    <script src="js/admin_visibility.js?v=5.7.23"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.7.23"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="js/firebase_config.js?v=5.7.24"></script>
+    <script src="js/pwa_install.js?v=5.7.24"></script>
+    <script src="js/admin_categories.js?v=5.7.24"></script>
+    <script src="js/admin_media_tools.js?v=5.7.24"></script>
+    <script src="js/admin_bulk_media.js?v=5.7.24"></script>
+    <script src="js/admin_visibility.js?v=5.7.24"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.7.24"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -3856,6 +3926,111 @@
             }
         }
 
+        // ===== تسجيل دخول Firebase Authentication للوحة =====
+        let _firebaseAuthReadyResolve = null;
+        const _firebaseAuthReady = new Promise(resolve => { _firebaseAuthReadyResolve = resolve; });
+        let _firebaseAuthReadyDone = false;
+
+        function updateFirebaseAuthUI(user) {
+            const statusEl = document.getElementById('firebaseAuthStatus');
+            const badge = document.getElementById('firebaseAuthBadge');
+            const signOutBtn = document.getElementById('firebaseSignOutBtn');
+            const emailInp = document.getElementById('adminFirebaseEmail');
+            const passInp = document.getElementById('adminFirebasePassword');
+            if (user) {
+                const email = user.email || '';
+                if (statusEl) {
+                    statusEl.style.color = '#047857';
+                    statusEl.textContent = '✅ مسجل دخول Firebase' + (email ? ' (' + email + ')' : '') + ' — الدخول بالـPIN بس.';
+                }
+                if (badge) {
+                    badge.textContent = '🔥 Firebase: مسجل دخول';
+                    badge.style.background = '#ecfdf5';
+                    badge.style.color = '#047857';
+                    badge.style.borderColor = '#047857';
+                }
+                if (signOutBtn) signOutBtn.style.display = 'inline-block';
+                if (emailInp && email && !emailInp.value) emailInp.value = email;
+                if (passInp) passInp.value = '';
+            } else {
+                if (statusEl) {
+                    statusEl.style.color = '';
+                    statusEl.textContent = '⚠️ لسه ما سجلتش دخول Firebase. اكتب الإيميل وكلمة السر مع الـPIN أول مرة، عشان اللوحة تفضل شغالة بعد نشر قواعد الأمان.';
+                }
+                if (badge) {
+                    badge.textContent = '🔥 Firebase: غير مسجل — اضغط للتسجيل';
+                    badge.style.background = '#fffbeb';
+                    badge.style.color = '#92400e';
+                    badge.style.borderColor = '#b45309';
+                }
+                if (signOutBtn) signOutBtn.style.display = 'none';
+            }
+        }
+
+        function initFirebaseAdminAuth() {
+            const auth = (typeof getBayanAuth === 'function') ? getBayanAuth() : null;
+            if (!auth) {
+                updateFirebaseAuthUI(null);
+                if (!_firebaseAuthReadyDone) { _firebaseAuthReadyDone = true; _firebaseAuthReadyResolve(null); }
+                return;
+            }
+            auth.onAuthStateChanged(user => {
+                updateFirebaseAuthUI(user);
+                if (user) syncAdminPinFromCloud();
+                if (!_firebaseAuthReadyDone) { _firebaseAuthReadyDone = true; _firebaseAuthReadyResolve(user); }
+            }, err => {
+                console.warn("Firebase Auth state note:", err);
+                updateFirebaseAuthUI(null);
+                if (!_firebaseAuthReadyDone) { _firebaseAuthReadyDone = true; _firebaseAuthReadyResolve(null); }
+            });
+        }
+
+        // لو كتب إيميل وكلمة سر، لازم الدخول ينجح قبل فتح اللوحة.
+        // لو ما كتبش حاجة ولسه مفيش جلسة، اللوحة تفتح بالـPIN زي ما هي (فترة انتقالية قبل نشر القواعد)
+        // مع تحذير واضح إن تسجيل Firebase لسه مطلوب.
+        async function ensureFirebaseAdminSignIn() {
+            const auth = (typeof getBayanAuth === 'function') ? getBayanAuth() : null;
+            if (!auth) return { ok: true, signedIn: false };
+            await Promise.race([_firebaseAuthReady, new Promise(r => setTimeout(r, 4000))]);
+            const email = String(document.getElementById('adminFirebaseEmail')?.value || '').trim();
+            const password = String(document.getElementById('adminFirebasePassword')?.value || '');
+            if (auth.currentUser && !password) return { ok: true, signedIn: true };
+            if (!email && !password) return { ok: true, signedIn: Boolean(auth.currentUser) };
+            if (!email || !password) {
+                return { ok: false, message: '⚠️ اكتب إيميل وكلمة سر Firebase الاتنين، أو سيبهم فاضيين وادخل بالـPIN بس.' };
+            }
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                return { ok: true, signedIn: true };
+            } catch (e) {
+                console.warn("Firebase admin sign-in failed:", e && e.code);
+                const code = String((e && e.code) || '');
+                let message = '❌ تسجيل دخول Firebase فشل. اتأكد من الإيميل وكلمة السر.';
+                if (code.includes('operation-not-allowed')) {
+                    message = '❌ مزود الدخول بالإيميل وكلمة السر لسه مش مفعّل في Firebase Authentication. فعّله من لوحة Firebase الأول.';
+                } else if (code.includes('user-not-found') || code.includes('invalid-credential') || code.includes('wrong-password')) {
+                    message = '❌ الإيميل أو كلمة سر Firebase غلط، أو الحساب لسه ما اتعملش في Firebase Authentication.';
+                } else if (code.includes('network')) {
+                    message = '❌ مفيش اتصال بالإنترنت لتسجيل دخول Firebase. جرّب تاني لما النت يرجع.';
+                }
+                return { ok: false, message };
+            }
+        }
+
+        async function signOutFirebaseAdmin() {
+            const auth = (typeof getBayanAuth === 'function') ? getBayanAuth() : null;
+            if (!auth) return;
+            try { await auth.signOut(); } catch (e) { console.warn("Firebase sign-out note:", e); }
+            updateFirebaseAuthUI(null);
+        }
+
+        function handleFirebaseAuthBadgeClick() {
+            const auth = (typeof getBayanAuth === 'function') ? getBayanAuth() : null;
+            if (auth && auth.currentUser) return;
+            lockAdminPanel();
+            setTimeout(() => document.getElementById('adminFirebaseEmail')?.focus(), 150);
+        }
+
         async function verifyAdminPin() {
             const pinInput = document.getElementById('adminPinInput');
             if (!pinInput) return;
@@ -3873,6 +4048,18 @@
                 if (errEl) {
                     errEl.style.display = 'block';
                     errEl.textContent = `🔒 تم قفل الدخول مؤقتاً للحماية — حاول بعد ${remSec} ثانية.`;
+                }
+                return;
+            }
+
+            // تسجيل دخول Firebase الأول لو كتب بياناته، عشان قراءة PIN السحابي والبيانات تبقى بجلسة مسجلة
+            const fbAuth = await ensureFirebaseAdminSignIn();
+            if (!fbAuth.ok) {
+                const errEl = document.getElementById('pinErrorMsg');
+                if (errEl) {
+                    errEl.style.display = 'block';
+                    errEl.style.color = '#dc2626';
+                    errEl.textContent = fbAuth.message;
                 }
                 return;
             }
@@ -11129,6 +11316,7 @@ ${itemsSummary}
 
         // بدء التشغيل
         document.addEventListener('DOMContentLoaded', () => {
+            initFirebaseAdminAuth();
             checkAuthSession();
             setupGalleryDragAndDrop();
 

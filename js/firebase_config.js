@@ -132,6 +132,30 @@ function getRawBayanDb() {
     return null;
 }
 
+let bayanAuth = null;
+let bayanAuthPersistenceSet = false;
+
+// تسجيل دخول Firebase Authentication للوحة التحكم فقط (المتجر للزوار من غير دخول).
+// الجلسة محفوظة على الجهاز، فيدخل المسؤول بالإيميل وكلمة السر مرة واحدة وبعدها PIN بس.
+function getBayanAuth() {
+    if (bayanAuth) return bayanAuth;
+    if (typeof firebase === 'undefined' || typeof firebase.auth !== 'function') return null;
+    try {
+        getRawBayanDb(); // يهيئ تطبيق Firebase الافتراضي لو لسه ما اتهيأش
+        bayanAuth = firebase.auth();
+        if (!bayanAuthPersistenceSet) {
+            bayanAuthPersistenceSet = true;
+            bayanAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(err => {
+                console.warn("Firebase Auth persistence note:", err);
+            });
+        }
+        return bayanAuth;
+    } catch (e) {
+        console.warn("تعذر تهيئة Firebase Authentication:", e);
+        return null;
+    }
+}
+
 function getShopCollection(colName) {
     const raw = getRawBayanDb();
     if (!raw) return null;
@@ -252,6 +276,7 @@ if (typeof window !== 'undefined') {
     window.getActiveShopId = getActiveShopId;
     window.getShopCollection = getShopCollection;
     window.getRawBayanDb = getRawBayanDb;
+    window.getBayanAuth = getBayanAuth;
     window.getStorefrontUrl = getStorefrontUrl;
     window.openActiveShopStorefront = openActiveShopStorefront;
     window.syncAdminStorefrontLinks = syncAdminStorefrontLinks;
