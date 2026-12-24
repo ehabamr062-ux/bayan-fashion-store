@@ -21,21 +21,29 @@
 
     function getDynamicCategories() {
         const cats = [];
+        const pushCat = (name, value) => {
+            const txt = String(name || '').trim();
+            const val = String(value || txt).trim();
+            if (txt && txt !== 'الكل' && val && val !== 'الكل' && !cats.some(c => c.name === txt)) {
+                cats.push({ name: txt, value: val });
+            }
+        };
         try {
-            // 1. من أزرار التصنيفات الموجودة في الصفحة (مرتبة حسب لوحة التحكم)
-            document.querySelectorAll('#category-pills button, [data-category-pill]').forEach(btn => {
-                const txt = (btn.textContent || '').trim();
-                const val = btn.getAttribute('data-cat') || txt;
-                if (txt && txt !== 'الكل' && !cats.some(c => c.name === txt)) {
-                    cats.push({ name: txt, value: val });
-                }
+            // 1. من قائمة الأقسام المنسدلة الحالية في الصفحة (مرتبة حسب لوحة التحكم)
+            //    الأقسام بقت <select id="category-select"> بدل أزرار #category-pills،
+            //    فالقائمة الجانبية لازم تقرأ من الاختيارات دي وإلا تفضل «جاري تحميل الأقسام...»
+            document.querySelectorAll('#category-select option').forEach(opt => {
+                pushCat(opt.textContent, opt.value);
             });
-            // 2. احتياطي من المنتجات المحمّلة
-            if (!cats.length && Array.isArray(window.allProducts)) {
-                window.allProducts.forEach(p => {
-                    const c = p && p.category ? String(p.category).trim() : '';
-                    if (c && !cats.some(x => x.name === c)) cats.push({ name: c, value: c });
+            // 2. توافق مع أزرار التصنيفات القديمة لو رجعت في أي نسخة
+            if (!cats.length) {
+                document.querySelectorAll('#category-pills button, [data-category-pill]').forEach(btn => {
+                    pushCat(btn.textContent, btn.getAttribute('data-cat'));
                 });
+            }
+            // 3. احتياطي من المنتجات المحمّلة
+            if (!cats.length && Array.isArray(window.allProducts)) {
+                window.allProducts.forEach(p => pushCat(p && p.category, p && p.category));
             }
         } catch (e) { }
         return cats;
@@ -44,13 +52,15 @@
     function getStoreMeta() {
         const s = window.storeSettings || window.shopSettings || {};
         const brandName = s.storeName || document.getElementById('header-brand-name')?.textContent?.trim() || 'المتجر';
-        const phone = s.phone || s.whatsapp || s.storePhone || '';
-        const whatsapp = s.whatsapp || s.phone || '';
-        const address = s.address || s.location || s.storeAddress || '';
+        const phone = s.phone || s.whatsapp || s.whatsappNumber || s.storePhone || '';
+        const whatsapp = s.whatsapp || s.whatsappNumber || s.phone || '';
+        // العنوان الصريح الأول، وبعده العنوان الفرعي للمتجر (محلات كتير كاتباه عنوانها)
+        const explicitAddress = s.address || s.location || s.storeAddress || '';
+        const address = explicitAddress || s.tagline || s.storeSubName || '';
         const mapUrl = s.mapUrl || s.googleMapsUrl || s.locationUrl || (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : '');
-        const facebook = s.facebook || s.fbUrl || '';
-        const instagram = s.instagram || s.igUrl || '';
-        const tiktok = s.tiktok || s.ttUrl || '';
+        const facebook = s.facebook || s.facebookUrl || s.fbUrl || '';
+        const instagram = s.instagram || s.instagramUrl || s.igUrl || '';
+        const tiktok = s.tiktok || s.tiktokUrl || s.ttUrl || '';
         return { brandName, phone, whatsapp, address, mapUrl, facebook, instagram, tiktok };
     }
 

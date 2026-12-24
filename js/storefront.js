@@ -712,7 +712,22 @@
         tiktokUrl: d.tiktokUrl || '',
         whatsappChannelUrl: d.whatsappChannelUrl || '',
         tgBotToken: d.tgBotToken || '',
-        tgChatId: d.tgChatId || ''
+        tgChatId: d.tgChatId || '',
+        address: d.address || d.storeAddress || d.location || state.settings.address || ''
+      };
+      // القائمة الجانبية (storefront_drawer.js) بتقرأ بيانات التواصل من هنا،
+      // ومن غيرها كانت بتفضل على «يمكنك إضافة رقم الهاتف والعنوان...» على طول.
+      // الحقول العامة بس، من غير أي بيانات داخلية.
+      window.storeSettings = {
+        storeName: state.settings.storeName,
+        tagline: state.settings.tagline,
+        whatsapp: state.settings.whatsappNumber,
+        whatsappNumber: state.settings.whatsappNumber,
+        phone: state.settings.whatsappNumber,
+        address: state.settings.address || '',
+        facebookUrl: state.settings.facebookUrl,
+        instagramUrl: state.settings.instagramUrl,
+        tiktokUrl: state.settings.tiktokUrl
       };
       applyBranding();
     }
