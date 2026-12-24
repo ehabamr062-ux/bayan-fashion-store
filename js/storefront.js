@@ -339,6 +339,7 @@
       isFrozen: data.isFrozen === true,
       isDeleted: data.isDeleted === true,
       featured: Boolean(data.featured),
+      badge: String(data.badge || '').trim(),
       isNew: Boolean(data.isNew),
       enableOffers: data.enableOffers !== false,
       dailySalesLimit: Number(data.dailySalesLimit || 0),
@@ -421,8 +422,9 @@
     setText('footer-brand-name', name);
     setText('footer-copy-name', name);
     setText('header-brand-tagline', s.tagline || 'أزياء عصرية وشحن لجميع المحافظات');
-    setText('announcement-text', s.announcement || 'شحن سريع لجميع المحافظات • معاينة قبل الاستلام • الدفع عند الاستلام');
+    setText('announcement-text', s.announcement || '');
     const annBar = document.getElementById('announcement-bar');
+    if (annBar) annBar.style.display = s.announcement ? '' : 'none';
     const annText = document.getElementById('announcement-text');
     const tickerOn = (s.announcementMode || 'ticker') !== 'static';
     if (annBar) {
@@ -449,16 +451,16 @@
     }
 
     // Dynamic Hero & Trust Badges from Admin
-    if (s.heroBadge) setText('hero-badge-text', s.heroBadge);
-    if (s.heroTitle) setText('hero-title', s.heroTitle);
-    if (s.heroSubtitle) setText('hero-subtitle', s.heroSubtitle);
+    setText('hero-badge-text', s.heroBadge || '');
+    setText('hero-title', s.heroTitle || '');
+    setText('hero-subtitle', s.heroSubtitle || '');
     const trustGrid = document.getElementById('hero-trust-grid');
     if (trustGrid) {
       trustGrid.classList.toggle('hidden', s.showTrustBadges === false);
       if (Array.isArray(s.trustBadges)) {
         s.trustBadges.forEach((tb, idx) => {
-          if (tb && tb.title) setText(`trust-${idx + 1}-title`, tb.title);
-          if (tb && tb.desc) setText(`trust-${idx + 1}-desc`, tb.desc);
+          setText(`trust-${idx + 1}-title`, (tb && tb.title) || '');
+          setText(`trust-${idx + 1}-desc`, (tb && tb.desc) || '');
         });
       }
     }
@@ -691,7 +693,7 @@
         ...state.settings,
         storeName: d.storeName || d.shopName || d.name || state.settings.storeName,
         tagline: d.storeSubName || d.tagline || d.subtitle || state.settings.tagline,
-        announcement: d.announcement || d.announcementBar || state.settings.announcement,
+        announcement: (d.announcement !== undefined ? d.announcement : (d.announcementBar !== undefined ? d.announcementBar : state.settings.announcement)),
         announcementMode: d.announcementMode || state.settings.announcementMode || 'ticker',
         accentColor: d.accentColor || d.primaryColor || state.settings.accentColor,
         logoUrl: d.storeLogo || d.logoUrl || d.logo || '',
@@ -716,6 +718,7 @@
 
     function applyShippingSettingsData(d) {
       if (!d || typeof d !== 'object') return;
+      if (d.defaultFee !== undefined) state.settings.defaultShippingFee = Math.max(0, Number(d.defaultFee) || 0);
       if (Array.isArray(d.rates) && d.rates.length) {
         state.shippingRates = d.rates.map((r, i) => ({
           id: r.id || `gov_${i}`,
@@ -742,6 +745,9 @@
           { id: 'redsea', name: 'البحر الأحمر وشرم الشيخ ومطروح', fee: Number(d.remote ?? 95) }
         ];
       }
+      if (Array.isArray(d.rates) && d.rates.length === 0 && d.defaultFee !== undefined) {
+        state.shippingRates = [{ id: 'default', name: 'الشحن', fee: Math.max(0, Number(d.defaultFee) || 0) }];
+      }
       if (d.freeShippingThreshold !== undefined) {
         state.settings.freeShippingThreshold = Number(d.freeShippingThreshold);
       }
@@ -765,33 +771,26 @@
       }
     }
 
-    // 1) Settings -> general (كاش 10 دقائق + قراءة واحدة بدل مستمع حي دائم)
-    if (cfgCache.general && cfgCache.general.data) {
-      applyGeneralSettingsData(cfgCache.general.data);
-    }
-    if (!cfgCache.general || (Date.now() - Number(cfgCache.general.ts || 0)) >= CFG_TTL_MS) {
-      db.collection('settings').doc('general').get().then((doc) => {
-        if (doc.exists) {
-          const d = doc.data() || {};
-          saveCfgCacheEntry('general', d);
-          applyGeneralSettingsData(d);
-        }
-      }).catch((err) => console.warn('Settings fetch warning:', err));
-    }
+    // 1) Settings -> general (مستمع حي: أي تعديل في اللوحة يسمّع فوراً)
+    if (cfgCache.general && cfgCache.general.data) applyGeneralSettingsData(cfgCache.general.data);
+    db.collection('settings').doc('general').onSnapshot((doc) => {
+      if (!doc.exists) return;
+      const d = doc.data() || {};
+      saveCfgCacheEntry('general', d);
+      applyGeneralSettingsData(d);
+      renderStorefront();
+    }, (err) => console.warn('Settings live warning:', err));
 
-    // 2) Settings -> shipping (كاش 10 دقائق + قراءة واحدة بدل مستمع حي دائم)
-    if (cfgCache.shipping && cfgCache.shipping.data) {
-      applyShippingSettingsData(cfgCache.shipping.data);
-    }
-    if (!cfgCache.shipping || (Date.now() - Number(cfgCache.shipping.ts || 0)) >= CFG_TTL_MS) {
-      db.collection('settings').doc('shipping').get().then((doc) => {
-        if (doc.exists) {
-          const d = doc.data() || {};
-          saveCfgCacheEntry('shipping', d);
-          applyShippingSettingsData(d);
-        }
-      }).catch((err) => console.warn('Shipping fetch warning:', err));
-    }
+    // 2) Settings -> shipping (مستمع حي)
+    if (cfgCache.shipping && cfgCache.shipping.data) applyShippingSettingsData(cfgCache.shipping.data);
+    db.collection('settings').doc('shipping').onSnapshot((doc) => {
+      if (!doc.exists) return;
+      const d = doc.data() || {};
+      saveCfgCacheEntry('shipping', d);
+      applyShippingSettingsData(d);
+      renderStorefront();
+      if (typeof recalcQuickOrderSummary === 'function') recalcQuickOrderSummary();
+    }, (err) => console.warn('Shipping live warning:', err));
 
     // 2.2) Visibility & Live Availability Control from Admin Panel (يسمّع فوراً في المتجر)
     const VIS_CACHE_KEY = `bayan_store_visibility_${state.shopId}`;
@@ -956,20 +955,17 @@
       () => { }
     );
 
-    // 2.5) Custom Categories from Admin Panel (كاش 10 دقائق + قراءة واحدة بدل مستمع حي)
+    // 2.5) Custom Categories from Admin Panel (مستمع حي)
     if (cfgCache.categories && Array.isArray(cfgCache.categories.data)) {
       state.customCategories = cfgCache.categories.data.map(c => String(c || '').trim()).filter(Boolean);
       renderCategoryPills();
     }
-    if (!cfgCache.categories || (Date.now() - Number(cfgCache.categories.ts || 0)) >= CFG_TTL_MS) {
-      db.collection('settings').doc('categories').get().then((doc) => {
-        if (doc.exists && Array.isArray(doc.data().list)) {
-          saveCfgCacheEntry('categories', doc.data().list);
-          state.customCategories = doc.data().list.map(c => String(c || '').trim()).filter(Boolean);
-          renderCategoryPills();
-        }
-      }).catch(() => { });
-    }
+    db.collection('settings').doc('categories').onSnapshot((doc) => {
+      const list = (doc.exists && Array.isArray(doc.data().list)) ? doc.data().list : [];
+      saveCfgCacheEntry('categories', list);
+      state.customCategories = list.map(c => String(c || '').trim()).filter(Boolean);
+      renderCategoryPills();
+    }, () => { });
 
     // 3) Products — كاش محلي في IndexedDB يعتمد على catalogVersion لتوفير 90%+ من قراءات Firebase
     (async () => {
@@ -1016,14 +1012,11 @@
         const raw = localStorage.getItem(cacheKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.list) && (Date.now() - Number(parsed.ts || 0)) < TTL) {
-            applyCoupons(parsed.list);
-            return;
-          }
+          if (parsed && Array.isArray(parsed.list)) applyCoupons(parsed.list);
         }
       } catch (_) { }
 
-      db.collection('coupons').limit(50).get().then((snap) => {
+      db.collection('coupons').limit(50).onSnapshot((snap) => {
         const list = [];
         snap.forEach((doc) => {
           const c = doc.data() || {};
@@ -1034,6 +1027,8 @@
               type: c.type || 'percent',
               value: Number(c.value || c.discount || 0),
               minOrder: Number(c.minOrder || 0),
+              maxUses: Number(c.maxUses || 0),
+              usedCount: Number(c.usedCount || 0),
               expireAt: c.expireAt || null,
               active: c.active !== false
             });
@@ -1041,7 +1036,7 @@
         });
         try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), list })); } catch (_) { }
         applyCoupons(list);
-      }).catch((err) => console.warn('Coupons fetch warning:', err));
+      }, (err) => console.warn('Coupons live warning:', err));
     })();
 
     // 5) Testimonials (كاش محلي 15 دقيقة + حد أقصى 50 تقييم لتقليل قراءات Firestore)
@@ -1052,22 +1047,21 @@
         const raw = localStorage.getItem(cacheKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.list) && (Date.now() - Number(parsed.ts || 0)) < TTL) {
+          if (parsed && Array.isArray(parsed.list)) {
             state.testimonials = parsed.list;
             renderTestimonials();
-            return;
           }
         }
       } catch (_) { }
 
-      db.collection('testimonials').limit(50).get().then((snap) => {
+      db.collection('testimonials').limit(50).onSnapshot((snap) => {
         const list = [];
         snap.forEach(doc => list.push({ id: doc.id, ...(doc.data() || {}) }));
         list.sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
         try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), list })); } catch (_) { }
         state.testimonials = list;
         renderTestimonials();
-      }).catch((err) => console.warn('Testimonials fetch warning:', err));
+      }, (err) => console.warn('Testimonials live warning:', err));
     })();
   }
 
@@ -1189,7 +1183,12 @@
     const wrap = document.getElementById('category-pills');
     if (!wrap) return;
     const baseList = getStoreVisibleProducts();
-    const uniqueCats = Array.from(new Set(baseList.map(p => (p.category || '').trim()).filter(Boolean)));
+    const productCats = Array.from(new Set(baseList.map(p => (p.category || '').trim()).filter(Boolean)));
+    const custom = Array.isArray(state.customCategories) ? state.customCategories : [];
+    // أقسام اللوحة بترتيبها الأول (اللي فيها منتجات)، وبعدها أي قسم منتجات مش في القائمة
+    const ordered = custom.filter(c => productCats.includes(c));
+    const rest = productCats.filter(c => !ordered.includes(c));
+    const uniqueCats = [...ordered, ...rest];
     const hasNewProducts = baseList.some(p => Boolean(p.isNew));
     const categories = hasNewProducts ? ['الكل', '🔥 وصل حديثاً', ...uniqueCats] : ['الكل', ...uniqueCats];
 
@@ -1769,6 +1768,7 @@
               ${prod.isNew ? `<span class="px-2.5 py-0.5 rounded-lg bg-rose-500 text-white text-[11px] font-black shadow">جديد</span>` : ''}
               ${discount > 0 ? `<span class="px-2 py-0.5 rounded-lg bg-brand text-white text-[11px] font-black shadow">خصم ${discount}%</span>` : ''}
               ${prod.featured ? `<span class="px-2 py-0.5 rounded-lg bg-slate-900/90 text-white text-[10px] font-bold">الأكثر مبيعاً</span>` : ''}
+              ${prod.badge ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-700 text-white text-[10px] font-bold">${escapeHTML(prod.badge)}</span>` : ''}
               ${outOfStock ? `<span class="px-2 py-0.5 rounded-lg bg-rose-700 text-white text-[10px] font-bold">نفذت الكمية</span>` : ''}
             </div>
 
@@ -2413,8 +2413,8 @@
     const afterDiscounts = Math.max(0, subtotal - totalDiscount);
     const govId = document.getElementById('qo-gov').value;
     const gov = state.shippingRates.find(r => r.id === govId) || state.shippingRates[0] || { name: 'القاهرة', fee: 55 };
-    const freeThreshold = Number(state.settings.freeShippingThreshold || 1500);
-    const isFreeShipping = tier.freeShip || afterDiscounts >= freeThreshold;
+    const freeThreshold = Number(state.settings.freeShippingThreshold ?? 1500);
+    const isFreeShipping = tier.freeShip || (freeThreshold > 0 && afterDiscounts >= freeThreshold);
     const shippingFee = isFreeShipping ? 0 : Number(gov.fee);
     const isPrepaidMandatory = state.settings.prepaidShippingMode === 'mandatory' && shippingFee > 0;
     const prepaidShipping = isPrepaidMandatory ? shippingFee : 0;
@@ -3013,12 +3013,14 @@
     const freeBar = document.getElementById('free-shipping-bar');
     const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
     const subtotal = state.cart.reduce((s, i) => s + i.unitPrice * i.qty, 0);
-    const threshold = Number(state.settings.freeShippingThreshold || 1500);
+    const threshold = Number(state.settings.freeShippingThreshold ?? 1500);
 
     document.getElementById('drawer-cart-count').textContent = totalQty;
     document.getElementById('cart-subtotal-label').textContent = formatEGP(subtotal);
 
-    if (subtotal >= threshold) {
+    if (threshold <= 0) {
+      freeBar.innerHTML = '';
+    } else if (subtotal >= threshold) {
       freeBar.innerHTML = `<div class="text-emerald-600 flex items-center gap-1.5"><i class="fa-solid fa-circle-check"></i>مبروك! حصلت على شحن مجاني لطلبك 🎉</div>`;
     } else {
       const remain = threshold - subtotal;
@@ -3150,8 +3152,8 @@
     const afterDisc = Math.max(0, subtotal - couponDiscount);
     const govId = document.getElementById('cc-gov').value;
     const gov = state.shippingRates.find(r => r.id === govId) || state.shippingRates[0] || { name: 'القاهرة', fee: 55 };
-    const threshold = Number(state.settings.freeShippingThreshold || 1500);
-    const isFreeShipping = afterDisc >= threshold;
+    const threshold = Number(state.settings.freeShippingThreshold ?? 1500);
+    const isFreeShipping = threshold > 0 && afterDisc >= threshold;
     const shippingFee = isFreeShipping ? 0 : Number(gov.fee);
     const isPrepaidMandatory = state.settings.prepaidShippingMode === 'mandatory' && shippingFee > 0;
     const prepaidShipping = isPrepaidMandatory ? shippingFee : 0;

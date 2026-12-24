@@ -3,7 +3,7 @@
  * ⚡ Service Worker لمتجر ولوحة تحكم بَيَان ستور (PWA Offline + Instant Speed)
  * =========================================================================
  */
-const CACHE_NAME = 'bayan-store-pwa-v5.7.15';
+const CACHE_NAME = 'bayan-store-pwa-v5.7.16';
 const CORE_SHELL_URLS = [
   './',
   './index.html',
@@ -15,17 +15,26 @@ const CORE_SHELL_URLS = [
   './icons/icon-512.png',
   './icons/admin-192.png',
   './icons/admin-512.png',
-  './js/firebase_config.js',
-  './js/pwa_install.js'
+  './js/firebase_config.js?v=5.7.16',
+  './js/pwa_install.js?v=5.7.16',
+  './js/storefront.js?v=5.7.16',
+  './js/storefront_drawer.js?v=5.7.16',
+  './js/abandoned_cart_tracker.js?v=5.7.16',
+  './js/admin_categories.js?v=5.7.16',
+  './js/admin_media_tools.js?v=5.7.16',
+  './js/admin_bulk_media.js?v=5.7.16',
+  './js/admin_visibility.js?v=5.7.16',
+  './js/admin_crm_abandoned.js?v=5.7.16'
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
       Promise.allSettled(
-        CORE_SHELL_URLS.map((url) => cache.add(url).catch(() => null))
+        CORE_SHELL_URLS.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => null))
       )
-    ).then(() => self.skipWaiting())
+    )
   );
 });
 
@@ -57,9 +66,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (url.pathname.endsWith('/version.json')) return; // فحص الإصدار دايماً من الشبكة
   const isStaticAsset =
-    url.pathname.includes('/icons/') ||
-    url.pathname.includes('/fonts/');
+    (url.pathname.includes('/icons/') || url.pathname.includes('/fonts/')) &&
+    !url.pathname.endsWith('.css');
 
   if (isStaticAsset) {
     // Cache-first مع تحديث بالخلفية للأيقونات والخطوط
@@ -97,7 +107,8 @@ self.addEventListener('fetch', (event) => {
         const byPath = await caches.match(url.pathname);
         if (byPath) return byPath;
         if (req.mode === 'navigate') {
-          return (await caches.match('./index.html')) || Response.error();
+          const page = url.pathname.includes('admin') ? './admin.html' : './index.html';
+          return (await caches.match(page)) || (await caches.match('./index.html')) || Response.error();
         }
         return Response.error();
       })

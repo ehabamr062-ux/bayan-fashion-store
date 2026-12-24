@@ -131,12 +131,55 @@
         navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
             .then((reg) => {
                 console.log('⚡ Service Worker جاهز لدعم التثبيت والعمل السريع (PWA)');
-                const checkUpdate = () => { try { reg.update(); } catch (_) {} };
+                const pageVersion = (document.querySelector('meta[name="app-version"]') || {}).content || '';
+                let checking = false;
+                const applyUpdate = () => {
+                    // في اللوحة: لو في مودال مفتوح أو كتابة شغالة، بانر بدل تحديث يضيّع الشغل
+                    const busy = isAdminPage() && (
+                        document.querySelector('.modal-overlay:not([style*="display: none"]), [id$="Modal"]:not([style*="display:none"])') &&
+                        Array.from(document.querySelectorAll('[id$="Modal"]')).some(el => el.offsetParent !== null)
+                    );
+                    try {
+                        const last = Number(sessionStorage.getItem('bayan_update_reload_at') || 0);
+                        if (Date.now() - last < 30000) return;
+                        sessionStorage.setItem('bayan_update_reload_at', String(Date.now()));
+                    } catch (_) { }
+                    if (busy) {
+                        if (!document.getElementById('bayanUpdateBanner')) {
+                            const bar = document.createElement('div');
+                            bar.id = 'bayanUpdateBanner';
+                            bar.style.cssText = 'position:fixed;bottom:16px;inset-inline:16px;z-index:99999;background:#0f172a;color:#fff;padding:12px 16px;border-radius:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.3)';
+                            bar.innerHTML = '<span>في تحديث جديد للوحة ⚡</span>';
+                            const btn = document.createElement('button');
+                            btn.textContent = 'حدّث دلوقتي';
+                            btn.style.cssText = 'background:#047857;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:900;cursor:pointer;min-height:44px';
+                            btn.onclick = () => window.location.reload();
+                            bar.appendChild(btn);
+                            document.body.appendChild(bar);
+                        }
+                        return;
+                    }
+                    window.location.reload();
+                };
+                const checkUpdate = async () => {
+                    if (checking) return; checking = true;
+                    try {
+                        await reg.update().catch(() => { });
+                        const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data && data.version && pageVersion && data.version !== pageVersion) applyUpdate();
+                        }
+                    } catch (_) { } finally { checking = false; }
+                };
                 checkUpdate();
-                setInterval(checkUpdate, 60000);
+                setInterval(checkUpdate, 20000);
                 document.addEventListener('visibilitychange', () => {
                     if (document.visibilityState === 'visible') checkUpdate();
                 });
+                window.addEventListener('pageshow', checkUpdate);
+                window.addEventListener('online', checkUpdate);
+                window.addEventListener('focus', checkUpdate);
             })
             .catch((err) => {
                 console.warn('SW registration note:', err && err.message ? err.message : err);

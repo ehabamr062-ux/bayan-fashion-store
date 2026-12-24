@@ -22,6 +22,18 @@
         if (dl && window._adminCustomCategories.length) {
             dl.innerHTML = window._adminCustomCategories.map(c => `<option value="${esc(c)}">`).join('');
         }
+        const prodSel = document.getElementById('inpProdCategory');
+        if (prodSel) {
+            const cur = prodSel.value;
+            window._adminCustomCategories.forEach(c => {
+                if (!Array.from(prodSel.options).some(o => o.value === c)) {
+                    const opt = document.createElement('option');
+                    opt.value = c; opt.textContent = '🏷️ ' + c;
+                    prodSel.appendChild(opt);
+                }
+            });
+            if (cur) prodSel.value = cur;
+        }
         if (!wrap) return;
         if (!window._adminCustomCategories.length) {
             wrap.innerHTML = '<div style="text-align:center;color:#64748b;padding:20px;font-weight:700;">لا توجد أقسام مضافة بعد — أضف أول قسم بالأعلى.</div>';
@@ -109,6 +121,7 @@
                 ));
             }
         }
+        if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
         renderCustomStoreCategoriesList();
         if (typeof showFastSaveToast === 'function') showFastSaveToast(`✅ تم تعديل القسم إلى «${newName}» وتحديث منتجاته!`);
     };
@@ -240,6 +253,7 @@
                             }),
                             updatedAt: new Date().toISOString()
                         }, { merge: true }).then(() => {
+                            if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
                             const inp = document.getElementById('inpTestiLinkedProduct');
                             if (inp) inp.value = '';
                             if (typeof showFastSaveToast === 'function') showFastSaveToast(`⭐ تم ربط التقييم بالمنتج «${matchedProd.name}» بنجاح!`);
