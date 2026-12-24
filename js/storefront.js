@@ -975,7 +975,12 @@
         if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.getAllProducts === 'function') {
           const cachedItems = await BayanIDB.getAllProducts();
           if (Array.isArray(cachedItems) && cachedItems.length > 0 && lastLoadedCacheTs > 0) {
-            state.products = cachedItems;
+            // الكاش مشترك مع لوحة التحكم اللي بتكتب المنتجات الخام (الألوان نصوص)،
+            // فلازم نطبّع كل منتج قبل العرض وإلا الألوان والمخزون يبانوا نافدين
+            state.products = cachedItems
+              .filter(p => p && (p.id || p.firestoreId))
+              .map(p => normalizeProduct(String(p.firestoreId || p.id), p))
+              .filter(p => p.active !== false && p.isFrozen !== true && p.isDeleted !== true);
             state.productsLoaded = true;
             servedFromFreshCache = true;
             renderStorefront();
