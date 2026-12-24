@@ -10,13 +10,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.17">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.18">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.7.17">
+    <meta name="app-version" content="5.7.18">
     <meta name="robots" content="noindex, nofollow">
     <script>try{if(localStorage.getItem('bayan_admin_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(_){}</script>
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.17</title>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.18</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900;950&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.17">
+    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.18">
 
     <style>
         :root {
@@ -1627,7 +1627,7 @@
             border-bottom: 1px dashed #cbd5e1;
         }
 
-        /* v5.7.17: وضوح وتصميم موحد للوحة */
+        /* v5.7.18: وضوح وتصميم موحد للوحة */
         :root { --text-muted: #475569; }
         ::placeholder { color: #64748b !important; opacity: 1; }
         .check-row { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-weight:900; font-size:0.9rem; color:#0f172a; }
@@ -1643,7 +1643,7 @@
             .btn-card-action { min-height:44px; font-size:0.8rem !important; }
         }
 
-        /* v5.7.17: الوضع الداكن للوحة التحكم */
+        /* v5.7.18: الوضع الداكن للوحة التحكم */
         html[data-theme="dark"]{
             --primary:#f1f5f9;--primary-light:#e2e8f0;--bg-body:#0b1220;--bg-card:#111c30;
             --text-dark:#f1f5f9;--text-muted:#b6c2d6;--border-color:#2b3b57;
@@ -1772,7 +1772,7 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.7.17</span>
+                    title="إصدار لوحة التحكم الحالي">v5.7.18</span>
                 <label class="check-row" title="الصح = الوضع الداكن شغال" style="min-height:40px; padding:6px 12px; border-radius:12px; border:1px solid #475569; background:#f1f5f9;">
                     <input type="checkbox" id="adminDarkToggleCheck" onchange="toggleAdminDarkMode(this.checked)">
                     <span>🌙 الوضع الداكن</span>
@@ -2883,6 +2883,15 @@
                     <div id="adminTestimonialsList"
                         style="margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px;">
                     </div>
+
+                    <!-- مراجعة تقييمات المنتجات من العملاء -->
+                    <div style="margin-top: 22px; border-top: 1px dashed #cbd5e1; padding-top: 16px;">
+                        <div style="font-weight: 950; color: #0f172a; font-size: 1rem;">⭐ مراجعة تقييمات المنتجات</div>
+                        <small style="color: var(--text-muted); font-weight: 700;">تقييم العميل مش بيظهر في المتجر غير لما تعلّم صح على «معتمد». الصح يعني معتمد وظاهر، وغيابه يعني لسه قيد المراجعة ومش ظاهر.</small>
+                        <div id="adminProductReviewsList" style="margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px;">
+                            <div style="color:#64748b;font-size:0.85rem;">جاري تحميل تقييمات المنتجات...</div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- 2. كارت إدارة أسعار وسياسة الشحن والتوصيل للمحافظات -->
@@ -3805,13 +3814,13 @@
     <!-- سكريبتات Firebase السحابية -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="js/firebase_config.js?v=5.7.17"></script>
-    <script src="js/pwa_install.js?v=5.7.17"></script>
-    <script src="js/admin_categories.js?v=5.7.17"></script>
-    <script src="js/admin_media_tools.js?v=5.7.17"></script>
-    <script src="js/admin_bulk_media.js?v=5.7.17"></script>
-    <script src="js/admin_visibility.js?v=5.7.17"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.7.17"></script>
+    <script src="js/firebase_config.js?v=5.7.18"></script>
+    <script src="js/pwa_install.js?v=5.7.18"></script>
+    <script src="js/admin_categories.js?v=5.7.18"></script>
+    <script src="js/admin_media_tools.js?v=5.7.18"></script>
+    <script src="js/admin_bulk_media.js?v=5.7.18"></script>
+    <script src="js/admin_visibility.js?v=5.7.18"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.7.18"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -5166,6 +5175,7 @@
                     window._productsRenderDirty = true;
                 }
                 updateHomeDashboardStats();
+                if (typeof renderProductReviewsModeration === 'function') renderProductReviewsModeration();
 
                 // ⚡ حفظ في قاعدة بيانات IndexedDB المحلية بالخلفية دون تجميد الواجهة
                 if (typeof BayanIDB !== 'undefined') {
@@ -7117,7 +7127,7 @@
             }
         }
 
-        // تنبيه طلب جديد: صوت + تنبيه ظاهر على طول (v5.7.17)
+        // تنبيه طلب جديد: صوت + تنبيه ظاهر على طول (v5.7.18)
         function showLiveOrderToast(order) {
             playNewOrderChime();
             const oldToast = document.getElementById('liveOrderToast');
@@ -10999,6 +11009,80 @@ ${itemsSummary}
             } else {
                 saveDoc(urlInput);
             }
+        }
+
+        function renderProductReviewsModeration() {
+            const wrap = document.getElementById('adminProductReviewsList');
+            if (!wrap) return;
+            const rows = [];
+            (adminProductsList || []).forEach(prod => {
+                (Array.isArray(prod.reviews) ? prod.reviews : []).forEach(rev => rows.push({ prod, rev }));
+            });
+            rows.sort((a, b) => String(b.rev.date || '').localeCompare(String(a.rev.date || '')));
+            if (!rows.length) {
+                wrap.innerHTML = '<div style="color:#64748b;font-size:0.85rem;grid-column:1/-1;">لا توجد تقييمات منتجات من العملاء بعد.</div>';
+                return;
+            }
+            wrap.innerHTML = rows.map(({ prod, rev }) => {
+                const approved = !rev.status || rev.status === 'approved';
+                const pid = escapeAdminHtml(String(prod.firestoreId || prod.id || ''));
+                const rid = escapeAdminHtml(String(rev.id || ''));
+                return `
+                    <div style="border:1.5px solid ${approved ? '#bbf7d0' : '#fde68a'};border-radius:12px;padding:12px;background:${approved ? '#f0fdf4' : '#fffbeb'};display:flex;flex-direction:column;gap:6px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                            <span style="font-weight:900;font-size:0.84rem;color:#0f172a;">${escapeAdminHtml(prod.name || '')}</span>
+                            <span style="color:#f59e0b;font-size:0.8rem;">${'★'.repeat(Number(rev.rating || 5))}${'☆'.repeat(5 - Number(rev.rating || 5))}</span>
+                        </div>
+                        <div style="font-size:0.8rem;color:#475569;">${escapeAdminHtml(rev.comment || '')}</div>
+                        <div style="font-size:0.75rem;color:#64748b;font-weight:700;">${escapeAdminHtml(rev.name || 'عميل')} • ${escapeAdminHtml(rev.date || '')} • ${approved ? 'معتمد وظاهر في المتجر' : 'قيد المراجعة ومش ظاهر'}</div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
+                            <label style="display:flex;align-items:center;gap:7px;font-weight:900;font-size:0.84rem;color:#0f172a;cursor:pointer;">
+                                <input type="checkbox" ${approved ? 'checked' : ''} onchange="toggleProductReviewApproval('${pid}', '${rid}', this.checked)" style="width:19px;height:19px;accent-color:#16a34a;cursor:pointer;">
+                                معتمد
+                            </label>
+                            <button type="button" onclick="deleteProductReview('${pid}', '${rid}')" style="background:#fee2e2;color:#dc2626;border:none;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer;font-size:0.78rem;">رفض وحذف</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        async function saveProductReviews(prod) {
+            const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
+            if (!db) throw new Error('جاري الاتصال بالسحابة');
+            await db.collection('products').doc(prod.firestoreId || prod.id).set({ reviews: prod.reviews || [] }, { merge: true });
+        }
+
+        async function toggleProductReviewApproval(productId, reviewId, checked) {
+            const prod = (adminProductsList || []).find(p => String(p.firestoreId || p.id) === String(productId));
+            if (!prod) return;
+            const rev = (prod.reviews || []).find(r => String(r.id) === String(reviewId));
+            if (!rev) return;
+            const oldStatus = rev.status;
+            rev.status = checked ? 'approved' : 'pending';
+            try {
+                await saveProductReviews(prod);
+                showFastSaveToast(checked ? '⭐ تم اعتماد التقييم وبقى ظاهر في المتجر' : 'تم إخفاء التقييم من المتجر');
+            } catch (err) {
+                rev.status = oldStatus;
+                alert('خطأ في الحفظ: ' + err.message);
+            }
+            renderProductReviewsModeration();
+        }
+
+        async function deleteProductReview(productId, reviewId) {
+            if (!confirm('هل تريد رفض وحذف هذا التقييم نهائياً؟')) return;
+            const prod = (adminProductsList || []).find(p => String(p.firestoreId || p.id) === String(productId));
+            if (!prod) return;
+            const oldReviews = prod.reviews || [];
+            prod.reviews = oldReviews.filter(r => String(r.id) !== String(reviewId));
+            try {
+                await saveProductReviews(prod);
+                showFastSaveToast('تم حذف التقييم');
+            } catch (err) {
+                prod.reviews = oldReviews;
+                alert('خطأ في الحذف: ' + err.message);
+            }
+            renderProductReviewsModeration();
         }
 
         function deleteAdminTestimonial(docId) {

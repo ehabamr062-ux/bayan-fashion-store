@@ -1583,8 +1583,12 @@
     document.body.appendChild(modal);
   }
 
+  function getApprovedReviews(prod) {
+    return (prod && Array.isArray(prod.reviews) ? prod.reviews : []).filter(r => !r.status || r.status === 'approved');
+  }
+
   function getProductAvgRating(prod) {
-    const revs = prod.reviews || [];
+    const revs = getApprovedReviews(prod);
     if (!revs.length) return { avg: null, count: 0 };
     const sum = revs.reduce((acc, r) => acc + Number(r.rating || 5), 0);
     return { avg: (sum / revs.length).toFixed(1), count: revs.length };
@@ -1814,6 +1818,12 @@
               </button>
               <button onclick="quickAddToCart('${escapeHTML(prod.id)}')" ${outOfStock ? 'disabled' : ''} class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 flex items-center justify-center transition shrink-0 disabled:opacity-50" title="أضف للسلة">
                 <i class="fa-solid fa-cart-plus text-sm"></i>
+              </button>
+              <button onclick="shareProduct('${escapeHTML(prod.id)}', 'whatsapp')" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-600 flex items-center justify-center transition shrink-0" title="مشاركة على واتساب">
+                <i class="fa-brands fa-whatsapp text-base"></i>
+              </button>
+              <button onclick="shareProduct('${escapeHTML(prod.id)}', 'facebook')" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-600 flex items-center justify-center transition shrink-0" title="مشاركة على فيسبوك">
+                <i class="fa-brands fa-facebook-f text-sm"></i>
               </button>
             </div>
           </div>
@@ -2824,7 +2834,7 @@
   function renderPdTabContent() {
     const prod = state.currentProduct;
     if (!prod) return;
-    const revs = prod.reviews || [];
+    const revs = getApprovedReviews(prod);
     document.querySelectorAll('.pd-reviews-count').forEach(el => (el.textContent = revs.length));
 
     let html = '';
@@ -2885,6 +2895,7 @@
             </div>
             <textarea name="revComment" required rows="2" placeholder="اكتب تجربتك مع المنتج..." class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none"></textarea>
             <button type="submit" class="btn-brand px-4 py-2 rounded-xl text-xs font-extrabold">إرسال التقييم</button>
+            <div class="text-[11px] text-slate-500 font-semibold">تقييمك هيظهر في صفحة المنتج بعد مراجعة المحل واعتماده.</div>
           </form>
         </div>`;
     }
@@ -2904,7 +2915,8 @@
       name: form.revName.value.trim(),
       rating: Number(form.revRating.value),
       comment: form.revComment.value.trim(),
-      date: new Date().toISOString().slice(0, 10)
+      date: new Date().toISOString().slice(0, 10),
+      status: 'pending'
     };
 
     const updatedReviews = [review, ...(prod.reviews || [])];
@@ -2915,14 +2927,36 @@
       if (db) {
         await db.collection('products').doc(prod.id).set({ reviews: updatedReviews }, { merge: true });
       }
+      form.reset();
       renderPdTabContent();
-      const r = getProductAvgRating(prod);
-      document.getElementById('pd-rating-summary').innerHTML = `
-        <i class="fa-solid fa-star"></i><span>${r.avg}</span><span class="text-slate-400 font-semibold">(${r.count} تقييم)</span>`;
-      showToast('شكراً لك! تم حفظ تقييمك بنجاح');
+      showToast('شكراً لك! وصل تقييمك وهيظهر بعد مراجعة المحل واعتماده');
     } catch (_) {
       showToast('تعذر حفظ التقييم حالياً', 'error');
     }
+  }
+
+  function getProductShareUrl(prod) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('prod', prod.id);
+    return url.toString();
+  }
+
+  function shareProduct(productId, channel) {
+    const prod = state.products.find(p => String(p.id) === String(productId)) || state.currentProduct;
+    if (!prod) return;
+    const link = getProductShareUrl(prod);
+    const text = `${prod.name} - ${formatEGP(prod.price)}`;
+    if (channel === 'whatsapp') {
+      window.open(`https://wa.me/?text=${encodeURIComponent(text + '\n' + link)}`, '_blank');
+    } else if (channel === 'facebook') {
+      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`, '_blank');
+    } else if (navigator.share) {
+      navigator.share({ title: prod.name, text, url: link }).catch(() => {});
+    }
+  }
+
+  function shareCurrentProduct(channel) {
+    if (state.currentProduct) shareProduct(state.currentProduct.id, channel);
   }
 
   /* =========================================================================
@@ -3753,6 +3787,8 @@
     orderViaWhatsApp,
     switchPdTab,
     submitProductReview,
+    shareProduct,
+    shareCurrentProduct,
     quickAddToCart,
     loadMoreProducts,
     openCategoriesDrawer,
