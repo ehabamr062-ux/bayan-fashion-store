@@ -76,6 +76,7 @@
     wishlist: [],
     activeCategory: 'الكل',
     searchQuery: '',
+    productFilters: { size: '', color: '', priceMin: '', priceMax: '' },
     sortBy: 'featured',
     currentProduct: null,
     pdSelectedColor: '',
@@ -1174,6 +1175,7 @@
 
   function renderStorefront() {
     renderCategoryPills();
+    renderFilterOptions();
     renderProductsGrid();
     updateBadges();
     if (!state._openedInitialProdParam && state.productsLoaded && state.products.length) {
@@ -1359,6 +1361,177 @@
     }, 120);
   }
 
+
+  // 🎤 بحث بالصوت بالعربي: الكلام يتحول لنص ويشتغل بنفس البحث وسجل البحث
+  let _voiceRecognition = null;
+  function voiceSearchSupported() {
+    return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+  function initVoiceSearch() {
+    if (!voiceSearchSupported()) return;
+    ['desktop-search-voice', 'mobile-search-voice'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) { btn.classList.remove('hidden'); btn.classList.add('flex'); }
+    });
+  }
+  function startVoiceSearch(inputId) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btn = document.getElementById(inputId === 'mobile-search' ? 'mobile-search-voice' : 'desktop-search-voice');
+    if (!SR) {
+      if (typeof showToast === 'function') showToast('البحث بالصوت مش مدعوم في المتصفح ده، اكتب اللي بتدور عليه', 'error');
+      return;
+    }
+    try { if (_voiceRecognition) _voiceRecognition.stop(); } catch (_) {}
+    const rec = new SR();
+    _voiceRecognition = rec;
+    rec.lang = 'ar-EG';
+    rec.interimResults = true;
+    rec.continuous = false;
+    const setListening = (on) => {
+      if (!btn) return;
+      btn.classList.toggle('bg-rose-500', on);
+      btn.classList.toggle('text-white', on);
+      btn.classList.toggle('animate-pulse', on);
+      btn.title = on ? 'بيسمعك... اتكلم دلوقتي' : 'بحث بالصوت';
+    };
+    setListening(true);
+    const input = document.getElementById(inputId);
+    if (input) { input.placeholder = '🎤 بيسمعك... اتكلم دلوقتي'; }
+    rec.onresult = (e) => {
+      let transcript = '';
+      for (let i = 0; i < e.results.length; i++) transcript += e.results[i][0].transcript;
+      transcript = transcript.trim();
+      if (transcript) handleSearch(transcript);
+      const last = e.results[e.results.length - 1];
+      if (last && last.isFinal && transcript) recordSearchTerm(transcript);
+    };
+    rec.onerror = (e) => {
+      setListening(false);
+      if (e && e.error === 'not-allowed' && typeof showToast === 'function') {
+        showToast('اسمح باستخدام المايك عشان البحث بالصوت يشتغل', 'error');
+      }
+    };
+    rec.onend = () => {
+      setListening(false);
+      if (input) input.placeholder = inputId === 'mobile-search' ? 'ابحث في المتجر...' : 'ابحث عن منتج، قسم، موديل...';
+      _voiceRecognition = null;
+    };
+    try { rec.start(); } catch (_) { setListening(false); }
+  }
+
+  // 🎛️ فلترة بالمقاس واللون والسعر، شغالة مع الأقسام والبحث
+  function productFilterValues() {
+    const sizes = new Set();
+    const colors = new Set();
+    let minPrice = null, maxPrice = null;
+    getStoreVisibleProducts().forEach(prod => {
+      (Array.isArray(prod.sizes) ? prod.sizes : []).forEach(sz => { if (sz) sizes.add(String(sz).trim()); });
+      (Array.isArray(prod.colors) ? prod.colors : []).forEach(c => {
+        const name = typeof c === 'string' ? c : (c && c.name) || '';
+        if (name) colors.add(String(name).trim());
+      });
+      const price = Number(prod.price || 0);
+      if (price > 0) {
+        minPrice = minPrice === null ? price : Math.min(minPrice, price);
+        maxPrice = maxPrice === null ? price : Math.max(maxPrice, price);
+      }
+    });
+    const sizeSort = (a, b) => {
+      const na = parseFloat(a), nb = parseFloat(b);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return String(a).localeCompare(String(b), 'ar');
+    };
+    return {
+      sizes: Array.from(sizes).sort(sizeSort),
+      colors: Array.from(colors).sort((a, b) => a.localeCompare(b, 'ar')),
+      minPrice, maxPrice
+    };
+  }
+  function renderFilterOptions() {
+    const sizeSel = document.getElementById('filter-size');
+    const colorSel = document.getElementById('filter-color');
+    if (!sizeSel && !colorSel) return;
+    const vals = productFilterValues();
+    const fill = (sel, items, allLabel, current) => {
+      if (!sel) return;
+      const sig = items.join('|');
+      if (sel.dataset.sig === sig) { sel.value = current || ''; return; }
+      sel.dataset.sig = sig;
+      sel.innerHTML = `<option value="">${allLabel}</option>` + items.map(v =>
+        `<option value="${escapeHTML(v)}">${escapeHTML(v)}</option>`).join('');
+      sel.value = items.includes(current) ? current : '';
+      if (!items.includes(current)) {
+        if (sel.id === 'filter-size') state.productFilters.size = '';
+        if (sel.id === 'filter-color') state.productFilters.color = '';
+      }
+    };
+    fill(sizeSel, vals.sizes, 'كل المقاسات', state.productFilters.size);
+    fill(colorSel, vals.colors, 'كل الألوان', state.productFilters.color);
+    const minInp = document.getElementById('filter-price-min');
+    const maxInp = document.getElementById('filter-price-max');
+    if (minInp && vals.minPrice !== null) minInp.placeholder = `من ${vals.minPrice}`;
+    if (maxInp && vals.maxPrice !== null) maxInp.placeholder = `إلى ${vals.maxPrice}`;
+    updateFilterClearBtn();
+  }
+  function hasActiveProductFilters() {
+    const f = state.productFilters || {};
+    return Boolean(f.size || f.color || f.priceMin !== '' && f.priceMin != null && f.priceMin !== undefined && String(f.priceMin) !== '' || String(f.priceMax ?? '') !== '');
+  }
+  function updateFilterClearBtn() {
+    const btn = document.getElementById('filter-clear');
+    if (!btn) return;
+    const active = hasActiveProductFilters();
+    btn.classList.toggle('hidden', !active);
+    btn.classList.toggle('flex', active);
+  }
+  let _filterTimer = null;
+  function handleProductFilter() {
+    const sizeSel = document.getElementById('filter-size');
+    const colorSel = document.getElementById('filter-color');
+    const minInp = document.getElementById('filter-price-min');
+    const maxInp = document.getElementById('filter-price-max');
+    state.productFilters = {
+      size: sizeSel ? sizeSel.value : '',
+      color: colorSel ? colorSel.value : '',
+      priceMin: minInp ? minInp.value : '',
+      priceMax: maxInp ? maxInp.value : ''
+    };
+    updateFilterClearBtn();
+    clearTimeout(_filterTimer);
+    _filterTimer = setTimeout(() => renderProductsGrid(), 150);
+  }
+  function clearProductFilters() {
+    state.productFilters = { size: '', color: '', priceMin: '', priceMax: '' };
+    ['filter-size', 'filter-color', 'filter-price-min', 'filter-price-max'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    updateFilterClearBtn();
+    renderProductsGrid();
+  }
+  function applyProductFilters(list) {
+    const f = state.productFilters || {};
+    let out = list;
+    if (f.size) {
+      out = out.filter(prod => (Array.isArray(prod.sizes) ? prod.sizes : []).some(sz => String(sz).trim() === f.size));
+    }
+    if (f.color) {
+      out = out.filter(prod => (Array.isArray(prod.colors) ? prod.colors : []).some(c =>
+        String(typeof c === 'string' ? c : (c && c.name) || '').trim() === f.color));
+    }
+    const min = f.priceMin === '' || f.priceMin == null ? null : Number(f.priceMin);
+    const max = f.priceMax === '' || f.priceMax == null ? null : Number(f.priceMax);
+    if ((min !== null && !isNaN(min)) || (max !== null && !isNaN(max))) {
+      out = out.filter(prod => {
+        const price = (typeof getEffectivePrice === 'function') ? getEffectivePrice(prod) : Number(prod.price || 0);
+        if (min !== null && !isNaN(min) && price < min) return false;
+        if (max !== null && !isNaN(max) && price > max) return false;
+        return true;
+      });
+    }
+    return out;
+  }
+
   function switchTestimonialsTab(tab) {
     state.activeTestimonialsTab = tab;
     const tBtn = document.getElementById('testi-tab-text');
@@ -1449,6 +1622,11 @@
     if (d) d.value = '';
     if (m) m.value = '';
     if (s) s.value = 'featured';
+    state.productFilters = { size: '', color: '', priceMin: '', priceMax: '' };
+    ['filter-size', 'filter-color', 'filter-price-min', 'filter-price-max'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
     renderStorefront();
   }
 
@@ -1649,6 +1827,7 @@
     if (state.activeSubCategory && state.activeSubCategory !== 'الكل') {
       list = list.filter(p => classifyProductSmart(p).sub === state.activeSubCategory);
     }
+    list = applyProductFilters(list);
 
     let searchScores = null;
     if (state.searchQuery) {
@@ -1720,7 +1899,7 @@
       if (loadMoreWrap) loadMoreWrap.innerHTML = '';
       empty.classList.remove('hidden');
       const visibleBaseCount = getStoreVisibleProducts().length;
-      const isFiltered = visibleBaseCount > 0 && (state.activeCategory !== 'الكل' || state.searchQuery);
+      const isFiltered = visibleBaseCount > 0 && (state.activeCategory !== 'الكل' || state.searchQuery || hasActiveProductFilters());
       document.getElementById('empty-products-title').textContent = isFiltered ? 'لا توجد منتجات مطابقة للبحث' : 'لا توجد منتجات متوفرة للعرض حالياً';
       document.getElementById('empty-products-subtitle').textContent = isFiltered ? 'جرب تغيير الفلتر أو البحث بكلمة أخرى' : 'تابعنا قريباً لتصفح أحدث الموديلات والعروض';
       document.getElementById('empty-reset-btn').classList.toggle('hidden', !isFiltered);
@@ -3716,6 +3895,7 @@
     state.shopId = typeof getActiveShopId === 'function' ? getActiveShopId() : 'SHOP_DEMO';
     loadCustomerProfile();
     initSearchHistory();
+    initVoiceSearch();
     applyBranding();
     await loadLocalState();
     updateBadges();
@@ -3800,6 +3980,9 @@
     filterByCategory,
     handleSearch,
     handleSort,
+    startVoiceSearch,
+    handleProductFilter,
+    clearProductFilters,
     resetStoreFilters,
     openProductDetail,
     closeProductDetail,

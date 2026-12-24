@@ -10,7 +10,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="5.7.20" />
+  <meta name="app-version" content="5.7.21" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#059669" />
@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="المتجر" />
-  <link id="bayanPwaManifest" rel="manifest" href="manifest.json?v=5.7.20" />
+  <link id="bayanPwaManifest" rel="manifest" href="manifest.json?v=5.7.21" />
   <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -377,10 +377,15 @@
         <div class="hidden md:flex flex-1 max-w-md relative">
           <input id="desktop-search" type="text" oninput="handleSearch(this.value)"
             placeholder="ابحث عن منتج، قسم، موديل..."
-            class="w-full bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-slate-300 rounded-2xl py-2.5 pr-11 pl-10 text-sm outline-none transition" />
+            class="w-full bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-slate-300 rounded-2xl py-2.5 pr-11 pl-20 text-sm outline-none transition" />
           <i class="fa-solid fa-magnifying-glass text-slate-400 absolute right-4 top-1/2 -translate-y-1/2"></i>
+          <button id="desktop-search-voice" type="button" onclick="startVoiceSearch('desktop-search')"
+            class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-orange-100 hover:bg-orange-500 text-orange-600 hover:text-white items-center justify-center transition shadow-xs"
+            title="بحث بالصوت" aria-label="بحث بالصوت">
+            <i class="fa-solid fa-microphone text-sm"></i>
+          </button>
           <button id="desktop-search-clear" type="button" onclick="clearSearchInput()"
-            class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-rose-100 hover:bg-rose-500 text-rose-600 hover:text-white flex items-center justify-center transition shadow-xs"
+            class="hidden absolute left-11 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-rose-100 hover:bg-rose-500 text-rose-600 hover:text-white flex items-center justify-center transition shadow-xs"
             title="مسح البحث">
             <i class="fa-solid fa-xmark text-xs"></i>
           </button>
@@ -421,11 +426,16 @@
       <div class="md:hidden px-3 pb-3">
         <div class="relative">
           <input id="mobile-search" type="text" oninput="handleSearch(this.value)" placeholder="ابحث في المتجر..."
-            class="w-full bg-slate-100 focus:bg-white border border-slate-200 rounded-xl py-2 pr-10 pl-10 text-sm outline-none" />
+            class="w-full bg-slate-100 focus:bg-white border border-slate-200 rounded-xl py-2 pr-10 pl-20 text-sm outline-none" />
           <i
             class="fa-solid fa-magnifying-glass text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
+          <button id="mobile-search-voice" type="button" onclick="startVoiceSearch('mobile-search')"
+            class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-orange-100 active:bg-orange-500 text-orange-600 active:text-white items-center justify-center transition shadow-xs"
+            title="بحث بالصوت" aria-label="بحث بالصوت">
+            <i class="fa-solid fa-microphone text-sm"></i>
+          </button>
           <button id="mobile-search-clear" type="button" onclick="clearSearchInput()"
-            class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-rose-100 hover:bg-rose-500 text-rose-600 hover:text-white flex items-center justify-center transition shadow-xs"
+            class="hidden absolute left-11 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-rose-100 hover:bg-rose-500 text-rose-600 hover:text-white flex items-center justify-center transition shadow-xs"
             title="مسح البحث">
             <i class="fa-solid fa-xmark text-xs"></i>
           </button>
@@ -511,6 +521,31 @@
             <option value="price-desc">السعر: من الأعلى للأقل</option>
           </select>
         </div>
+      </div>
+
+      <!-- Size / Color / Price Filters -->
+      <div id="product-filters" class="flex flex-wrap items-center gap-2 mb-6 bg-white border border-slate-200 rounded-2xl p-3">
+        <span class="text-xs sm:text-sm font-extrabold text-slate-700 flex items-center gap-1.5"><i class="fa-solid fa-sliders text-orange-500"></i> فلترة:</span>
+        <select id="filter-size" onchange="handleProductFilter()" aria-label="فلترة بالمقاس"
+          class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-700 outline-none focus:border-orange-400">
+          <option value="">كل المقاسات</option>
+        </select>
+        <select id="filter-color" onchange="handleProductFilter()" aria-label="فلترة باللون"
+          class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-700 outline-none focus:border-orange-400">
+          <option value="">كل الألوان</option>
+        </select>
+        <div class="flex items-center gap-1.5">
+          <input id="filter-price-min" type="number" min="0" inputmode="numeric" placeholder="السعر من" oninput="handleProductFilter()" aria-label="السعر من"
+            class="w-24 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-700 outline-none focus:border-orange-400" />
+          <span class="text-slate-400 font-bold">–</span>
+          <input id="filter-price-max" type="number" min="0" inputmode="numeric" placeholder="إلى" oninput="handleProductFilter()" aria-label="السعر إلى"
+            class="w-24 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-700 outline-none focus:border-orange-400" />
+          <span class="text-xs font-bold text-slate-500">ج.م</span>
+        </div>
+        <button id="filter-clear" type="button" onclick="clearProductFilters()"
+          class="hidden items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-extrabold transition">
+          <i class="fa-solid fa-xmark"></i> مسح الفلاتر
+        </button>
       </div>
 
       <!-- Loading Skeleton -->
@@ -1212,11 +1247,11 @@
   </div>
 
   <!-- Multi-Tenant Firebase Config & Storefront Engine -->
-  <script src="js/firebase_config.js?v=5.7.20"></script>
-  <script src="js/pwa_install.js?v=5.7.20"></script>
-  <script src="js/abandoned_cart_tracker.js?v=5.7.20"></script>
-  <script src="js/storefront.js?v=5.7.20"></script>
-  <script src="js/storefront_drawer.js?v=5.7.20"></script>
+  <script src="js/firebase_config.js?v=5.7.21"></script>
+  <script src="js/pwa_install.js?v=5.7.21"></script>
+  <script src="js/abandoned_cart_tracker.js?v=5.7.21"></script>
+  <script src="js/storefront.js?v=5.7.21"></script>
+  <script src="js/storefront_drawer.js?v=5.7.21"></script>
 </body>
 
 </html>
