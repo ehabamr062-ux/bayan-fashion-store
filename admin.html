@@ -10,12 +10,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.16">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.17">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.7.16">
+    <meta name="app-version" content="5.7.17">
     <meta name="robots" content="noindex, nofollow">
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.16</title>
+    <script>try{if(localStorage.getItem('bayan_admin_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(_){}</script>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.17</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -25,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900;950&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.16">
+    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.17">
 
     <style>
         :root {
@@ -1626,7 +1627,7 @@
             border-bottom: 1px dashed #cbd5e1;
         }
 
-        /* v5.7.16: وضوح وتصميم موحد للوحة */
+        /* v5.7.17: وضوح وتصميم موحد للوحة */
         :root { --text-muted: #475569; }
         ::placeholder { color: #64748b !important; opacity: 1; }
         .check-row { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-weight:900; font-size:0.9rem; color:#0f172a; }
@@ -1641,6 +1642,44 @@
             table { min-width:720px; }
             .btn-card-action { min-height:44px; font-size:0.8rem !important; }
         }
+
+        /* v5.7.17: الوضع الداكن للوحة التحكم */
+        html[data-theme="dark"]{
+            --primary:#f1f5f9;--primary-light:#e2e8f0;--bg-body:#0b1220;--bg-card:#111c30;
+            --text-dark:#f1f5f9;--text-muted:#b6c2d6;--border-color:#2b3b57;
+            --shadow-card:0 4px 16px rgba(0,0,0,.45);color-scheme:dark;
+        }
+        html[data-theme="dark"] body{background-color:var(--bg-body);color:var(--text-dark)}
+        html[data-theme="dark"] .admin-header,html[data-theme="dark"] .pin-card,
+        html[data-theme="dark"] .stat-card,html[data-theme="dark"] .panel-card,
+        html[data-theme="dark"] .card,html[data-theme="dark"] .modal-content,
+        html[data-theme="dark"] .drawer,html[data-theme="dark"] .admin-drawer,
+        html[data-theme="dark"] table,html[data-theme="dark"] .check-row{
+            background-color:var(--bg-card)!important;color:var(--text-dark)!important;border-color:var(--border-color)!important}
+        html[data-theme="dark"] [style*="background:#fff"],html[data-theme="dark"] [style*="background: #fff"],
+        html[data-theme="dark"] [style*="background:white"],html[data-theme="dark"] [style*="background: white"],
+        html[data-theme="dark"] [style*="background:#ffffff"],html[data-theme="dark"] [style*="background: #ffffff"],
+        html[data-theme="dark"] [style*="background:#f8fafc"],html[data-theme="dark"] [style*="background: #f8fafc"],
+        html[data-theme="dark"] [style*="background:#f1f5f9"],html[data-theme="dark"] [style*="background: #f1f5f9"],
+        html[data-theme="dark"] [style*="background:#fffbeb"],html[data-theme="dark"] [style*="background: #fffbeb"]{
+            background-color:var(--bg-card)!important}
+        html[data-theme="dark"] [style*="color:#0f172a"],html[data-theme="dark"] [style*="color: #0f172a"],
+        html[data-theme="dark"] [style*="color:#1e293b"],html[data-theme="dark"] [style*="color: #1e293b"],
+        html[data-theme="dark"] [style*="color:#334155"],html[data-theme="dark"] [style*="color: #334155"]{
+            color:var(--text-dark)!important}
+        html[data-theme="dark"] [style*="color:#64748b"],html[data-theme="dark"] [style*="color: #64748b"],
+        html[data-theme="dark"] [style*="color:#475569"],html[data-theme="dark"] [style*="color: #475569"]{
+            color:var(--text-muted)!important}
+        html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{
+            background-color:#0f1a2e!important;color:#f1f5f9!important;border-color:#334a6b!important}
+        html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#93a5c0!important}
+        html[data-theme="dark"] th{background-color:#16263f!important;color:#f1f5f9!important}
+        html[data-theme="dark"] td{color:var(--text-dark);border-color:var(--border-color)}
+        html[data-theme="dark"] tr:nth-child(even) td{background-color:rgba(255,255,255,.03)}
+        html[data-theme="dark"] .pin-input{background-color:#0f1a2e;color:#f1f5f9;border-color:#334a6b}
+        html[data-theme="dark"] .tab-btn{color:#cbd5e1}
+        html[data-theme="dark"] .tab-btn.active{color:#fff}
+        html[data-theme="dark"] a{color:#7dd3fc}
     </style>
 </head>
 
@@ -1733,7 +1772,11 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.7.16</span>
+                    title="إصدار لوحة التحكم الحالي">v5.7.17</span>
+                <label class="check-row" title="الصح = الوضع الداكن شغال" style="min-height:40px; padding:6px 12px; border-radius:12px; border:1px solid #475569; background:#f1f5f9;">
+                    <input type="checkbox" id="adminDarkToggleCheck" onchange="toggleAdminDarkMode(this.checked)">
+                    <span>🌙 الوضع الداكن</span>
+                </label>
                 <label class="check-row" title="الصح = جرس تنبيه الطلبات شغال" style="min-height:40px; padding:6px 12px; border-radius:12px; border:1px solid #b45309; background:#fffbeb;">
                     <input type="checkbox" id="adminAudioToggleCheck" checked onchange="toggleOrderAlertSound(this.checked)">
                     <span>🔔 التنبيه الصوتي</span>
@@ -3762,13 +3805,13 @@
     <!-- سكريبتات Firebase السحابية -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="js/firebase_config.js?v=5.7.16"></script>
-    <script src="js/pwa_install.js?v=5.7.16"></script>
-    <script src="js/admin_categories.js?v=5.7.16"></script>
-    <script src="js/admin_media_tools.js?v=5.7.16"></script>
-    <script src="js/admin_bulk_media.js?v=5.7.16"></script>
-    <script src="js/admin_visibility.js?v=5.7.16"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.7.16"></script>
+    <script src="js/firebase_config.js?v=5.7.17"></script>
+    <script src="js/pwa_install.js?v=5.7.17"></script>
+    <script src="js/admin_categories.js?v=5.7.17"></script>
+    <script src="js/admin_media_tools.js?v=5.7.17"></script>
+    <script src="js/admin_bulk_media.js?v=5.7.17"></script>
+    <script src="js/admin_visibility.js?v=5.7.17"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.7.17"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -7007,13 +7050,32 @@
 
         // 5. نظام التنبيهات الصوتية الحية والإحصائيات وتصدير الطلبات
         let orderAlertAudioEnabled = true;
+        try { orderAlertAudioEnabled = localStorage.getItem('bayan_admin_order_alert') !== '0'; } catch (_) { }
         let isInitialOrdersLoad = true;
 
         function toggleOrderAlertSound(on) {
             orderAlertAudioEnabled = (on !== undefined) ? Boolean(on) : !orderAlertAudioEnabled;
             const chk = document.getElementById('adminAudioToggleCheck');
             if (chk) chk.checked = orderAlertAudioEnabled;
+            try { localStorage.setItem('bayan_admin_order_alert', orderAlertAudioEnabled ? '1' : '0'); } catch (_) { }
+            if (orderAlertAudioEnabled) playNewOrderChime();
         }
+        // الوضع الداكن: الصح = داكن، ويتحفظ على الجهاز
+        function toggleAdminDarkMode(on) {
+            const dark = Boolean(on);
+            if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+            else document.documentElement.removeAttribute('data-theme');
+            const chk = document.getElementById('adminDarkToggleCheck');
+            if (chk) chk.checked = dark;
+            try { localStorage.setItem('bayan_admin_theme', dark ? 'dark' : 'light'); } catch (_) { }
+        }
+        (function initAdminThemeAndAlert() {
+            const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const dchk = document.getElementById('adminDarkToggleCheck');
+            if (dchk) dchk.checked = dark;
+            const achk = document.getElementById('adminAudioToggleCheck');
+            if (achk) achk.checked = orderAlertAudioEnabled;
+        })();
 
         // جرس نغمي ذكي عبر Web Audio API دون أي ملفات خارجية
         function playNewOrderChime() {
@@ -7055,10 +7117,31 @@
             }
         }
 
-        // تم إلغاء شريط الإشعار العائم السفلي بناءً على طلب المستخدم
+        // تنبيه طلب جديد: صوت + تنبيه ظاهر على طول (v5.7.17)
         function showLiveOrderToast(order) {
+            playNewOrderChime();
             const oldToast = document.getElementById('liveOrderToast');
             if (oldToast) oldToast.remove();
+            const toast = document.createElement('div');
+            toast.id = 'liveOrderToast';
+            toast.setAttribute('role', 'alert');
+            toast.style.cssText = 'position:fixed;bottom:18px;right:18px;left:18px;max-width:440px;margin:auto;z-index:100000;background:#065f46;color:#fff;border:2px solid #34d399;border-radius:16px;padding:14px 16px;box-shadow:0 18px 40px rgba(0,0,0,.4);font-weight:900;direction:rtl;display:flex;gap:10px;align-items:center;justify-content:space-between;';
+            const num = order && (order.orderNumber || order.id) ? (' #' + String(order.orderNumber || order.id)) : '';
+            const who = order && order.customerName ? (' من ' + String(order.customerName)) : '';
+            const msg = document.createElement('span');
+            msg.textContent = '🔔 طلب جديد وصل' + num + who;
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.textContent = 'عرض الطلبات';
+            btn.style.cssText = 'background:#fff;color:#065f46;border:none;border-radius:10px;padding:8px 12px;font-weight:900;cursor:pointer;font-family:inherit;';
+            btn.onclick = function () { toast.remove(); if (typeof switchAdminTab === 'function') switchAdminTab('orders'); };
+            const close = document.createElement('button');
+            close.type = 'button'; close.textContent = '✕'; close.setAttribute('aria-label', 'إغلاق التنبيه');
+            close.style.cssText = 'background:transparent;color:#fff;border:none;font-size:18px;font-weight:900;cursor:pointer;';
+            close.onclick = function () { toast.remove(); };
+            toast.appendChild(msg); toast.appendChild(btn); toast.appendChild(close);
+            document.body.appendChild(toast);
+            try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (_) { }
+            setTimeout(function () { if (toast.parentNode) toast.remove(); }, 30000);
         }
 
         // تحديث كروت الإحصائيات المالية المتقدمة

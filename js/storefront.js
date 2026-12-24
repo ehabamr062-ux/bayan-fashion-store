@@ -1003,6 +1003,15 @@
       const applyCoupons = (list) => {
         state.coupons = list;
         try {
+          const banner = document.getElementById('coupon-banner');
+          const active = (list || []).find(c => c.active && c.value > 0 && (!c.maxUses || c.usedCount < c.maxUses));
+          if (banner && active) {
+            const disc = active.type === 'percent' ? ('خصم ' + active.value + '%') : ('خصم ' + active.value + ' ج.م');
+            banner.innerHTML = '🎟️ عرض خاص: استخدم كوبون <strong dir="ltr">' + escapeHTML(active.code) + '</strong> وخد ' + disc + (active.minOrder ? (' على طلبات من ' + active.minOrder + ' ج.م') : '') + ' — اكتبه في خانة الكوبون وانت بتطلب';
+            banner.classList.remove('hidden');
+          } else if (banner) banner.classList.add('hidden');
+        } catch (_) { }
+        try {
           if (window.BayanAbandonedCartTracker && typeof window.BayanAbandonedCartTracker.onCouponsReady === 'function') {
             window.BayanAbandonedCartTracker.onCouponsReady();
           }
@@ -1681,7 +1690,7 @@
     } else if (state.sortBy === 'price-asc') list.sort((a, b) => a.price - b.price);
     else if (state.sortBy === 'price-desc') list.sort((a, b) => b.price - a.price);
     else if (state.sortBy === 'newest') list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    else list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+    else list.sort((a, b) => ((isProductAvailable(b) ? 1 : 0) - (isProductAvailable(a) ? 1 : 0)) || ((b.featured ? 1 : 0) - (a.featured ? 1 : 0)));
 
     const totalMatches = list.length;
     const limit = Math.max(16, Number(state.visibleCount) || 16);
@@ -1761,15 +1770,16 @@
       return `
         <article class="product-card group bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-xl hover:border-slate-300 transition-all duration-300 flex flex-col">
           <div onclick="openProductDetail('${escapeHTML(prod.id)}')" class="relative aspect-square bg-slate-100 overflow-hidden cursor-pointer">
-            <img src="${escapeHTML(img1)}" onerror="handleImgError(this, '${escapeHTML(prod.name)}')" alt="${escapeHTML(prod.name)}" class="img-primary w-full h-full object-cover" loading="lazy" />
+            <img src="${escapeHTML(img1)}" onerror="handleImgError(this, '${escapeHTML(prod.name)}')" alt="${escapeHTML(prod.name)}" class="img-primary w-full h-full object-cover ${outOfStock ? 'grayscale opacity-80' : ''}" loading="lazy" />
             ${img2 !== img1 ? `<img src="${escapeHTML(img2)}" onerror="handleImgError(this, '${escapeHTML(prod.name)}')" alt="${escapeHTML(prod.name)}" class="img-secondary absolute inset-0 w-full h-full object-cover" loading="lazy" />` : ''}
+            ${outOfStock ? `<div class="absolute inset-0 z-[5] bg-slate-900/45 flex items-center justify-center pointer-events-none"><span class="px-4 py-1.5 rounded-xl bg-rose-700 text-white text-sm sm:text-base font-black shadow-lg -rotate-6">نفد</span></div>` : ''}
 
             <div class="absolute top-2.5 right-2.5 flex flex-col gap-1.5 z-10">
               ${prod.isNew ? `<span class="px-2.5 py-0.5 rounded-lg bg-rose-500 text-white text-[11px] font-black shadow">جديد</span>` : ''}
               ${discount > 0 ? `<span class="px-2 py-0.5 rounded-lg bg-brand text-white text-[11px] font-black shadow">خصم ${discount}%</span>` : ''}
               ${prod.featured ? `<span class="px-2 py-0.5 rounded-lg bg-slate-900/90 text-white text-[10px] font-bold">الأكثر مبيعاً</span>` : ''}
               ${prod.badge ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-700 text-white text-[10px] font-bold">${escapeHTML(prod.badge)}</span>` : ''}
-              ${outOfStock ? `<span class="px-2 py-0.5 rounded-lg bg-rose-700 text-white text-[10px] font-bold">نفذت الكمية</span>` : ''}
+              ${outOfStock ? `<span class="px-2 py-0.5 rounded-lg bg-rose-700 text-white text-[10px] font-bold">نفد</span>` : ''}
             </div>
 
             <button onclick="event.stopPropagation(); toggleWishlist('${escapeHTML(prod.id)}')" class="absolute top-2.5 left-2.5 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/90 hover:bg-white shadow-sm flex items-center justify-center transition ${isWished ? 'text-brand' : 'text-slate-500'}" title="المفضلة">
