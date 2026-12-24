@@ -10,13 +10,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.19">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.20">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.7.19">
+    <meta name="app-version" content="5.7.20">
     <meta name="robots" content="noindex, nofollow">
     <script>try{if(localStorage.getItem('bayan_admin_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(_){}</script>
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.19</title>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.20</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900;950&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.19">
+    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.20">
 
     <style>
         :root {
@@ -1627,7 +1627,7 @@
             border-bottom: 1px dashed #cbd5e1;
         }
 
-        /* v5.7.19: وضوح وتصميم موحد للوحة */
+        /* v5.7.20: وضوح وتصميم موحد للوحة */
         :root { --text-muted: #475569; }
         ::placeholder { color: #64748b !important; opacity: 1; }
         .check-row { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-weight:900; font-size:0.9rem; color:#0f172a; }
@@ -1643,7 +1643,7 @@
             .btn-card-action { min-height:44px; font-size:0.8rem !important; }
         }
 
-        /* v5.7.19: الوضع الداكن للوحة التحكم */
+        /* v5.7.20: الوضع الداكن للوحة التحكم */
         html[data-theme="dark"]{
             --primary:#f1f5f9;--primary-light:#e2e8f0;--bg-body:#0b1220;--bg-card:#111c30;
             --text-dark:#f1f5f9;--text-muted:#b6c2d6;--border-color:#2b3b57;
@@ -1772,7 +1772,7 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.7.19</span>
+                    title="إصدار لوحة التحكم الحالي">v5.7.20</span>
                 <label class="check-row" title="الصح = الوضع الداكن شغال" style="min-height:40px; padding:6px 12px; border-radius:12px; border:1px solid #475569; background:#f1f5f9;">
                     <input type="checkbox" id="adminDarkToggleCheck" onchange="toggleAdminDarkMode(this.checked)">
                     <span>🌙 الوضع الداكن</span>
@@ -3814,13 +3814,13 @@
     <!-- سكريبتات Firebase السحابية -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="js/firebase_config.js?v=5.7.19"></script>
-    <script src="js/pwa_install.js?v=5.7.19"></script>
-    <script src="js/admin_categories.js?v=5.7.19"></script>
-    <script src="js/admin_media_tools.js?v=5.7.19"></script>
-    <script src="js/admin_bulk_media.js?v=5.7.19"></script>
-    <script src="js/admin_visibility.js?v=5.7.19"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.7.19"></script>
+    <script src="js/firebase_config.js?v=5.7.20"></script>
+    <script src="js/pwa_install.js?v=5.7.20"></script>
+    <script src="js/admin_categories.js?v=5.7.20"></script>
+    <script src="js/admin_media_tools.js?v=5.7.20"></script>
+    <script src="js/admin_bulk_media.js?v=5.7.20"></script>
+    <script src="js/admin_visibility.js?v=5.7.20"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.7.20"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -7127,7 +7127,7 @@
             }
         }
 
-        // تنبيه طلب جديد: صوت + تنبيه ظاهر على طول (v5.7.19)
+        // تنبيه طلب جديد: صوت + تنبيه ظاهر على طول (v5.7.20)
         function showLiveOrderToast(order) {
             playNewOrderChime();
             const oldToast = document.getElementById('liveOrderToast');

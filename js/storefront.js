@@ -1803,12 +1803,17 @@
 
             ${cardVariantsHtml}
 
-            <div class="flex items-baseline justify-between gap-2 mt-auto mb-3">
-              <div class="flex items-baseline gap-2">
-                <span class="text-sm sm:text-lg font-black text-brand">${formatEGP(prod.price)}</span>
-                ${prod.oldPrice > prod.price ? `<span class="text-[11px] sm:text-xs text-slate-400 line-through font-bold">${formatEGP(prod.oldPrice)}</span>` : ''}
+            <div class="flex items-center justify-between gap-2 mt-auto mb-3">
+              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                <span class="text-sm sm:text-lg font-black text-brand whitespace-nowrap">${formatEGP(prod.price)}</span>
+                ${prod.oldPrice > prod.price ? `<span class="text-[11px] sm:text-xs text-slate-400 line-through font-bold whitespace-nowrap">${formatEGP(prod.oldPrice)}</span>` : ''}
               </div>
-              ${!outOfStock && showStockNums ? `<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">متاح ${effTotal}</span>` : ''}
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${!outOfStock && showStockNums ? `<span class="hidden sm:inline-block text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded whitespace-nowrap">متاح ${effTotal}</span>` : ''}
+                <button onclick="quickAddToCart('${escapeHTML(prod.id)}')" ${outOfStock ? 'disabled' : ''} class="card-btn-cart w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 flex items-center justify-center transition disabled:opacity-50 shrink-0" title="أضف للسلة" aria-label="أضف للسلة">
+                  <i class="fa-solid fa-cart-plus text-sm"></i>
+                </button>
+              </div>
             </div>
 
             <div class="flex flex-col gap-1.5">
@@ -1816,14 +1821,11 @@
                 <i class="fa-solid fa-bolt text-[11px]"></i>
                 <span>اطلب الآن</span>
               </button>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button onclick="quickAddToCart('${escapeHTML(prod.id)}')" ${outOfStock ? 'disabled' : ''} class="card-btn-cart h-10 rounded-xl bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 flex items-center justify-center gap-1 transition disabled:opacity-50 text-[11px] font-extrabold" title="أضف للسلة" aria-label="أضف للسلة">
-                  <i class="fa-solid fa-cart-plus text-sm"></i><span>سلة</span>
-                </button>
-                <button onclick="shareProduct('${escapeHTML(prod.id)}', 'whatsapp')" class="card-btn-whatsapp h-10 rounded-xl bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-700 flex items-center justify-center gap-1 transition text-[11px] font-extrabold" title="مشاركة على واتساب" aria-label="مشاركة على واتساب">
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="shareProduct('${escapeHTML(prod.id)}', 'whatsapp')" class="card-btn-whatsapp h-10 rounded-xl bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-700 flex items-center justify-center gap-1.5 transition text-xs font-extrabold whitespace-nowrap" title="مشاركة على واتساب" aria-label="مشاركة على واتساب">
                   <i class="fa-brands fa-whatsapp text-base"></i><span>واتساب</span>
                 </button>
-                <button onclick="shareProduct('${escapeHTML(prod.id)}', 'facebook')" class="card-btn-facebook h-10 rounded-xl bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 flex items-center justify-center gap-1 transition text-[11px] font-extrabold" title="مشاركة على فيسبوك" aria-label="مشاركة على فيسبوك">
+                <button onclick="shareProduct('${escapeHTML(prod.id)}', 'facebook')" class="card-btn-facebook h-10 rounded-xl bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 flex items-center justify-center gap-1.5 transition text-xs font-extrabold whitespace-nowrap" title="مشاركة على فيسبوك" aria-label="مشاركة على فيسبوك">
                   <i class="fa-brands fa-facebook-f text-sm"></i><span>فيسبوك</span>
                 </button>
               </div>
