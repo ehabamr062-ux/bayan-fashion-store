@@ -1226,6 +1226,96 @@
     if (mc) mc.classList.toggle('hidden', !hasText);
   }
 
+  // سجل البحث المحلي: آخر بحث فوق، من غير تكرار، وكل محل لوحده
+  function searchHistoryKey() {
+    const shop = (typeof getActiveShopId === 'function' ? getActiveShopId() : state.shopId) || 'SHOP_DEMO';
+    return 'bayan_search_history_' + shop;
+  }
+  function getSearchHistory() {
+    try {
+      const list = JSON.parse(localStorage.getItem(searchHistoryKey()) || '[]');
+      return Array.isArray(list) ? list.filter(x => typeof x === 'string' && x.trim()) : [];
+    } catch (_) { return []; }
+  }
+  function saveSearchHistory(list) {
+    try { localStorage.setItem(searchHistoryKey(), JSON.stringify(list.slice(0, 10))); } catch (_) {}
+  }
+  function recordSearchTerm(term) {
+    const t = String(term || '').trim();
+    if (!t) return;
+    const list = getSearchHistory().filter(x => x.toLowerCase() !== t.toLowerCase());
+    list.unshift(t);
+    saveSearchHistory(list);
+  }
+  function removeSearchTerm(term) {
+    saveSearchHistory(getSearchHistory().filter(x => x !== term));
+    renderSearchHistory();
+  }
+  function hideSearchHistory() {
+    document.querySelectorAll('.bayan-search-history').forEach(el => el.classList.add('hidden'));
+  }
+  function renderSearchHistory() {
+    const list = getSearchHistory();
+    ['desktop-search', 'mobile-search'].forEach(id => {
+      const input = document.getElementById(id);
+      if (!input || !input.parentElement) return;
+      let box = input.parentElement.querySelector('.bayan-search-history');
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'bayan-search-history hidden absolute right-0 left-0 top-full mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden';
+        input.parentElement.appendChild(box);
+      }
+      if (!list.length || document.activeElement !== input) { box.classList.add('hidden'); return; }
+      box.innerHTML = '<div class="px-4 pt-3 pb-1 text-[11px] font-extrabold text-slate-400">عمليات بحث سابقة</div>' + list.map(term => `
+        <div class="flex items-center gap-1 px-2 py-0.5 hover:bg-slate-50">
+          <button type="button" data-search-term="${escapeHTML(term)}" class="bayan-search-history-item flex-1 text-right px-2 py-2 text-sm font-bold text-slate-700 flex items-center gap-2 min-w-0">
+            <i class="fa-solid fa-clock-rotate-left text-slate-300 text-xs shrink-0"></i>
+            <span class="truncate">${escapeHTML(term)}</span>
+          </button>
+          <button type="button" data-remove-term="${escapeHTML(term)}" title="مسح من سجل البحث" aria-label="مسح من سجل البحث"
+            class="bayan-search-history-remove w-7 h-7 rounded-full text-slate-400 hover:bg-rose-100 hover:text-rose-600 flex items-center justify-center shrink-0 transition">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>`).join('') + '<div class="pb-2"></div>';
+      box.classList.remove('hidden');
+      box.querySelectorAll('.bayan-search-history-item').forEach(btn => {
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          const term = btn.getAttribute('data-search-term') || '';
+          recordSearchTerm(term);
+          hideSearchHistory();
+          handleSearch(term);
+        });
+      });
+      box.querySelectorAll('.bayan-search-history-remove').forEach(btn => {
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          removeSearchTerm(btn.getAttribute('data-remove-term') || '');
+          input.focus();
+        });
+      });
+    });
+  }
+  function initSearchHistory() {
+    ['desktop-search', 'mobile-search'].forEach(id => {
+      const input = document.getElementById(id);
+      if (!input || input.dataset.historyReady) return;
+      input.dataset.historyReady = '1';
+      input.setAttribute('autocomplete', 'off');
+      input.addEventListener('focus', renderSearchHistory);
+      input.addEventListener('click', renderSearchHistory);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { recordSearchTerm(input.value); hideSearchHistory(); }
+        if (e.key === 'Escape') hideSearchHistory();
+      });
+      input.addEventListener('blur', () => setTimeout(hideSearchHistory, 150));
+    });
+    document.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('#desktop-search, #mobile-search, .bayan-search-history')) hideSearchHistory();
+    });
+  }
+
   function clearSearchInput() {
     const d = document.getElementById('desktop-search');
     const m = document.getElementById('mobile-search');
@@ -1244,6 +1334,8 @@
     if (d && d.value !== val) d.value = val;
     if (m && m.value !== val) m.value = val;
     toggleSearchClearBtns(val.length > 0);
+    clearTimeout(state._searchHistoryTimer);
+    if (val.trim()) state._searchHistoryTimer = setTimeout(() => recordSearchTerm(val), 900);
     clearTimeout(state._searchTimer);
     state._searchTimer = setTimeout(() => {
       renderProductsGrid();
@@ -3538,6 +3630,7 @@
   async function initStorefront() {
     state.shopId = typeof getActiveShopId === 'function' ? getActiveShopId() : 'SHOP_DEMO';
     loadCustomerProfile();
+    initSearchHistory();
     applyBranding();
     await loadLocalState();
     updateBadges();
