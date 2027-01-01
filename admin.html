@@ -10,13 +10,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="لوحة التاجر">
-    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.26">
+    <link id="bayanPwaManifest" rel="manifest" href="admin-manifest.json?v=5.7.27">
     <link rel="apple-touch-icon" sizes="192x192" href="icons/admin-192.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/admin-192.png">
-    <meta name="app-version" content="5.7.26">
+    <meta name="app-version" content="5.7.27">
     <meta name="robots" content="noindex, nofollow">
     <script>try{if(localStorage.getItem('bayan_admin_theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(_){}</script>
-    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.26</title>
+    <title>لوحة إدارة متجر بيان للأزياء | Merchant Admin v5.7.27</title>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900;950&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.26">
+    <link rel="stylesheet" href="fonts/cairo.css?v=5.7.27">
 
     <style>
         :root {
@@ -1836,7 +1836,7 @@
             <div class="header-tools" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <span id="adminVersionBadge"
                     style="display:inline-flex; align-items:center; padding:6px 11px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-family:monospace; font-weight:900; font-size:0.8rem;"
-                    title="إصدار لوحة التحكم الحالي">v5.7.26</span>
+                    title="إصدار لوحة التحكم الحالي">v5.7.27</span>
                 <label class="check-row" title="الصح = الوضع الداكن شغال" style="min-height:40px; padding:6px 12px; border-radius:12px; border:1px solid #475569; background:#f1f5f9;">
                     <input type="checkbox" id="adminDarkToggleCheck" onchange="toggleAdminDarkMode(this.checked)">
                     <span>🌙 الوضع الداكن</span>
@@ -2727,6 +2727,15 @@
                         </div>
 
                         <div class="form-group">
+                            <label>عنوان المحل (يظهر للعميل في المتجر):</label>
+                            <input type="text" id="setStoreAddress" class="form-control" placeholder="مثال: الزقازيق - شارع المحافظة">
+                        </div>
+                        <div class="form-group">
+                            <label>رابط موقع المحل على الخريطة (اختياري):</label>
+                            <input type="text" id="setStoreMapUrl" class="form-control" placeholder="رابط Google Maps">
+                        </div>
+
+                        <div class="form-group">
                             <label>لون المتجر الأساسي:</label>
                             <input type="color" id="setAccentColor" class="form-control" value="#e11d48" style="height:48px; cursor:pointer;">
                         </div>
@@ -2742,7 +2751,7 @@
                             <label>نص الشريط الإعلاني الترويجي أعلى المتجر:</label>
                             <small style="color: var(--text-muted); font-size: 0.78rem;">لو فضّيته خالص الشريط هيختفي من المتجر</small>
                             <input type="text" id="setAnnouncementText" class="form-control"
-                                value="توصيل سريع لجميع المحافظات • الدفع عند الاستلام كاش • معاينة قبل الاستلام">
+                                value="الدفع عند الاستلام كاش • معاينة قبل الاستلام">
                             <label class="check-row" style="margin-top:10px;"><input type="checkbox" id="setAnnouncementModeCheck" checked onchange="document.getElementById('setAnnouncementMode').value = this.checked ? 'ticker' : 'static';"><span>الشريط الإعلاني يتحرك<small>الصح = متحرك زي شريط الأخبار، من غير صح = ثابت</small></span></label>
                             <span style="display:none"><select id="setAnnouncementMode" class="form-control"><option value="ticker">متحرك</option><option value="static">ثابت</option></select></span>
                         </div>
@@ -2841,16 +2850,16 @@
                                     <div class="form-group">
                                         <label style="font-size: 0.78rem;">بطاقة 3 (عنوان / وصف):</label>
                                         <input type="text" id="setTrust3Title" class="form-control"
-                                            placeholder="شحن سريع لمصر" style="margin-bottom: 4px;">
+                                            placeholder="شحن سريع" style="margin-bottom: 4px;">
                                         <input type="text" id="setTrust3Desc" class="form-control"
-                                            placeholder="القاهرة 24-48 ساعة والمحافظات 2-4 أيام">
+                                            placeholder="توصيل لحد باب البيت">
                                     </div>
                                     <div class="form-group">
                                         <label style="font-size: 0.78rem;">بطاقة 4 (عنوان / وصف):</label>
                                         <input type="text" id="setTrust4Title" class="form-control"
-                                            placeholder="استبدال 14 يوم" style="margin-bottom: 4px;">
+                                            placeholder="استبدال واسترجاع" style="margin-bottom: 4px;">
                                         <input type="text" id="setTrust4Desc" class="form-control"
-                                            placeholder="تبديل مقاس سهل وسريع بدون تعقيد">
+                                            placeholder="تبديل مقاس سهل وسريع">
                                     </div>
                                 </div>
                             </div>
@@ -3884,13 +3893,13 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-    <script src="js/firebase_config.js?v=5.7.26"></script>
-    <script src="js/pwa_install.js?v=5.7.26"></script>
-    <script src="js/admin_categories.js?v=5.7.26"></script>
-    <script src="js/admin_media_tools.js?v=5.7.26"></script>
-    <script src="js/admin_bulk_media.js?v=5.7.26"></script>
-    <script src="js/admin_visibility.js?v=5.7.26"></script>
-    <script src="js/admin_crm_abandoned.js?v=5.7.26"></script>
+    <script src="js/firebase_config.js?v=5.7.27"></script>
+    <script src="js/pwa_install.js?v=5.7.27"></script>
+    <script src="js/admin_categories.js?v=5.7.27"></script>
+    <script src="js/admin_media_tools.js?v=5.7.27"></script>
+    <script src="js/admin_bulk_media.js?v=5.7.27"></script>
+    <script src="js/admin_visibility.js?v=5.7.27"></script>
+    <script src="js/admin_crm_abandoned.js?v=5.7.27"></script>
 
     <!-- منطق وبرمجة لوحة التاجر -->
     <script>
@@ -3955,10 +3964,10 @@
             } else {
                 if (statusEl) {
                     statusEl.style.color = '';
-                    statusEl.textContent = '⚠️ لسه ما سجلتش دخول Firebase. اكتب الإيميل وكلمة السر مع الـPIN أول مرة، عشان اللوحة تفضل شغالة بعد نشر قواعد الأمان.';
+                    statusEl.textContent = '⚠️ داخل بالـPIN بس ومش مسجل Firebase — الحفظ السحابي ممكن يترفض وما يوصلش للمتجر. اكتب الإيميل وكلمة السر مع الـPIN أول مرة.';
                 }
                 if (badge) {
-                    badge.textContent = '🔥 Firebase: غير مسجل — اضغط للتسجيل';
+                    badge.textContent = '⚠️ Firebase: غير مسجل — الحفظ ممكن ما يوصلش، اضغط للتسجيل';
                     badge.style.background = '#fffbeb';
                     badge.style.color = '#92400e';
                     badge.style.borderColor = '#b45309';
@@ -5156,6 +5165,7 @@
 
                             return {
                                 ...p,
+                                updatedAt: new Date().toISOString(),
                                 id: p.id || docId,
                                 firestoreId: docId,
                                 code: p.barcode || p.code || ('PRD-' + docId),
@@ -5185,6 +5195,7 @@
                                 });
                                 await batch.commit();
                             }
+                            if (window.BayanAdminVisibility) await window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
                         }
                         updateProductsStats();
                         filterAdminProducts();
@@ -7100,6 +7111,7 @@
                 ? window.BayanAdminVisibility.getProductInventorySnapshot(p).totalStock
                 : ((p.stockQty !== undefined) ? parseInt(p.stockQty, 10) : (p.stock !== undefined ? parseInt(p.stock, 10) : 20));
             const newQty = Math.max(0, current + delta);
+            const prevStock = { stock: p.stock, stockQty: p.stockQty, inStock: p.inStock, vsVal: vsKeys.length === 1 ? vs[vsKeys[0]] : undefined };
             p.stock = newQty;
             p.stockQty = newQty;
             p.inStock = newQty > 0;
@@ -7116,7 +7128,6 @@
             updateProductChipCounters();
             updateProductsStats();
             updateDashboardStats();
-            showFastSaveToast(`رصيد المخزون: ${newQty} قطعة 📦`);
 
             const db = getBayanDb();
             if (db && !docId.startsWith('temp_')) {
@@ -7127,9 +7138,19 @@
                     updatedAt: new Date().toISOString()
                 };
                 if (vsKeys.length === 1) upd.variantsStock = vs;
-                db.collection('products').doc(docId).update(upd).then(() => {
-                    if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(false);
-                }).catch(console.warn);
+                db.collection('products').doc(docId).update(upd).then(async () => {
+                    if (window.BayanAdminVisibility) await window.BayanAdminVisibility.bumpCatalogVersionInCloud(false);
+                    showFastSaveToast(`رصيد المخزون: ${newQty} قطعة 📦`);
+                }).catch((err) => {
+                    console.warn(err);
+                    p.stock = prevStock.stock; p.stockQty = prevStock.stockQty; p.inStock = prevStock.inStock;
+                    if (vsKeys.length === 1) vs[vsKeys[0]] = prevStock.vsVal;
+                    if (el) el.textContent = current;
+                    updateProductChipCounters(); updateProductsStats(); updateDashboardStats();
+                    showFastSaveToast('⚠️ المخزون ما اتحفظش في السحابة — راجع تسجيل Firebase');
+                });
+            } else {
+                showFastSaveToast('⚠️ المخزون ما اتحفظش — Firebase غير متاح أو الصنف لسه مؤقت');
             }
         }
 
@@ -7140,17 +7161,25 @@
             const p = findAdminProductByKey(docId);
             if (!p) return;
             docId = resolveAdminDocKey(p);
+            const prevPrice = p.price;
             p.price = price;
-            showFastSaveToast(`تم تحديث السعر إلى: ${price} ج.م 💵`);
 
             const db = getBayanDb();
             if (db && !docId.startsWith('temp_')) {
                 db.collection('products').doc(docId).update({
                     price: price,
                     updatedAt: new Date().toISOString()
-                }).then(() => {
-                    if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(false);
-                }).catch(console.warn);
+                }).then(async () => {
+                    if (window.BayanAdminVisibility) await window.BayanAdminVisibility.bumpCatalogVersionInCloud(false);
+                    showFastSaveToast(`تم تحديث السعر إلى: ${price} ج.م 💵`);
+                }).catch((err) => {
+                    console.warn(err);
+                    p.price = prevPrice;
+                    showFastSaveToast('⚠️ السعر ما اتحفظش في السحابة — راجع تسجيل Firebase');
+                });
+            } else {
+                p.price = prevPrice;
+                showFastSaveToast('⚠️ السعر ما اتحفظش — Firebase غير متاح أو الصنف لسه مؤقت');
             }
         }
 
@@ -8868,7 +8897,7 @@
             if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = function (e) {
+            reader.onload = async function (e) {
                 try {
                     const text = e.target.result;
                     const lines = text.split(/\r?\n/).filter(line => line.trim().length > 0);
@@ -8879,8 +8908,11 @@
 
                     const dataRows = lines.slice(1);
                     const db = getBayanDb();
+                    if (!db) { alert('⚠️ Firebase غير متاح — الاستيراد ما اتنفذش عشان ما يبانش ناجح وهو ما وصلش للمتجر.'); event.target.value = ''; return; }
                     let importedCount = 0;
                     let updatedCount = 0;
+                    let failedCount = 0;
+                    const writePromises = [];
                     const nowIso = new Date().toISOString();
 
                     dataRows.forEach((row, idx) => {
@@ -8950,10 +8982,15 @@
                                     updatedAt: nowIso
                                 };
                                 adminProductsList[existingIdx] = { ...existing, ...updateFields };
-                                if (db && existing.firestoreId && !String(existing.firestoreId).startsWith('TMP_') && !String(existing.firestoreId).startsWith('temp_')) {
-                                    db.collection('products').doc(existing.firestoreId).update(updateFields).catch(() => { });
+                                if (existing.firestoreId && !String(existing.firestoreId).startsWith('TMP_') && !String(existing.firestoreId).startsWith('temp_')) {
+                                    writePromises.push(
+                                        db.collection('products').doc(existing.firestoreId).update(updateFields)
+                                            .then(() => { updatedCount++; })
+                                            .catch(() => { failedCount++; })
+                                    );
+                                } else {
+                                    failedCount++;
                                 }
-                                updatedCount++;
                             } else {
                                 const newProd = {
                                     id: code,
@@ -8978,21 +9015,33 @@
                                     updatedAt: nowIso
                                 };
 
-                                if (db) {
-                                    db.collection('products').add(newProd);
-                                }
-                                adminProductsList.unshift({ firestoreId: 'TMP_' + Date.now() + idx, ...newProd });
-                                importedCount++;
+                                const localProd = { firestoreId: 'TMP_' + Date.now() + idx, ...newProd };
+                                adminProductsList.unshift(localProd);
+                                writePromises.push(
+                                    db.collection('products').add(newProd)
+                                        .then((docRef) => { localProd.firestoreId = docRef.id; importedCount++; })
+                                        .catch(() => {
+                                            failedCount++;
+                                            const at = adminProductsList.indexOf(localProd);
+                                            if (at !== -1) adminProductsList.splice(at, 1);
+                                        })
+                                );
                             }
                         }
                     });
 
+                    // نستنى كل الكتابات تخلص فعلاً، وبعدها بس إشارة التحديث وإعلان النتيجة
+                    await Promise.allSettled(writePromises);
                     if ((importedCount > 0 || updatedCount > 0) && window.BayanAdminVisibility) {
-                        window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                        await window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
                     }
                     updateProductsStats();
                     filterAdminProducts();
-                    alert(`🎉 تم استيراد ${importedCount} موديل جديد وتحديث ${updatedCount} موديل موجود بنجاح!`);
+                    if (failedCount > 0) {
+                        alert(`⚠️ الاستيراد خلص جزئياً: ${importedCount} جديد و${updatedCount} تحديث وصلوا، و${failedCount} فشلوا وما وصلوش للمتجر.`);
+                    } else {
+                        alert(`🎉 تم استيراد ${importedCount} موديل جديد وتحديث ${updatedCount} موديل موجود بنجاح!`);
+                    }
                     showFastSaveToast(`📥 استيراد ${importedCount} جديد وتحديث ${updatedCount} موجود!`);
                 } catch (err) {
                     alert("خطأ أثناء قراءة ملف CSV: " + err.message);
@@ -9108,6 +9157,9 @@
                             });
                             await batch.commit();
                         }
+                        if (window.BayanAdminVisibility) await window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                    } else {
+                        throw new Error('Firebase غير متاح — الاستيراد اتحفظ محلياً بس وما وصلش للمتجر');
                     }
 
                     updateProductsStats();
@@ -9126,7 +9178,7 @@
 
         async function updateCloudOrderStatus(docId, newStatus) {
             const db = getBayanDb();
-            if (!db) return;
+            if (!db) { alert('⚠️ Firebase غير متاح — حالة الطلب والمخزون ما اتحدثوش'); return false; }
             const rawFs = typeof getRawBayanDb === 'function' ? getRawBayanDb() : (window.firebase && firebase.firestore ? firebase.firestore() : null);
 
             try {
@@ -9215,17 +9267,21 @@
                         status: newStatus,
                         updatedAt: new Date().toISOString()
                     });
+                    alert('⚠️ اتحدثت حالة الطلب بس، والمخزون ما اتعدلش لأن المعاملة الذرية مش متاحة — راجع المخزون يدوياً');
                 }
+                if (window.BayanAdminVisibility) await window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
                 console.log("Order status updated successfully in cloud (with atomic stock sync)");
+                return true;
             } catch (e) {
                 alert("خطأ في تحديث الطلب: " + e.message);
+                return false;
             }
         }
 
         async function approveCancelRequest(docId) {
             if (!confirm('اعتماد إلغاء الطلب؟ هيتلغي ويرجع المخزون.')) return;
-            await updateCloudOrderStatus(docId, 'cancelled');
-            showFastSaveToast('✅ تم اعتماد الإلغاء ورجع المخزون');
+            const ok = await updateCloudOrderStatus(docId, 'cancelled');
+            if (ok) showFastSaveToast('✅ تم اعتماد الإلغاء ورجع المخزون');
         }
         async function rejectCancelRequest(docId) {
             const db = getBayanDb(); if (!db) return;
@@ -9430,6 +9486,8 @@
                     if (cfg.storeName && document.getElementById('setStoreName')) document.getElementById('setStoreName').value = cfg.storeName;
                     if (cfg.storeSubName && document.getElementById('setStoreSubName')) document.getElementById('setStoreSubName').value = cfg.storeSubName;
                     if (cfg.whatsapp && document.getElementById('setWhatsappPhone')) document.getElementById('setWhatsappPhone').value = cfg.whatsapp;
+                    if (cfg.address !== undefined && document.getElementById('setStoreAddress')) document.getElementById('setStoreAddress').value = cfg.address;
+                    if (cfg.mapUrl !== undefined && document.getElementById('setStoreMapUrl')) document.getElementById('setStoreMapUrl').value = cfg.mapUrl;
                     if (cfg.announcement && document.getElementById('setAnnouncementText')) document.getElementById('setAnnouncementText').value = cfg.announcement;
                     if (cfg.announcementMode && document.getElementById('setAnnouncementMode')) document.getElementById('setAnnouncementMode').value = cfg.announcementMode; syncAdminCheckboxes();
                     if (cfg.adminHeaderTitle && document.getElementById('setAdminHeaderTitle')) document.getElementById('setAdminHeaderTitle').value = cfg.adminHeaderTitle;
@@ -9481,12 +9539,17 @@
             // ج. مزامنة سحابية لحظية من Firestore
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             if (db) {
-                db.collection('settings').doc('general').get().then(doc => {
+                if (window.__bayanGeneralUnsub) window.__bayanGeneralUnsub();
+                window.__bayanGeneralUnsub = db.collection('settings').doc('general').onSnapshot(doc => {
+                    // مستمع لحظي: تعديل من جهاز تاني يسمّع هنا، بس ما يدوسش على كتابة جارية
+                    if (window.__bayanGeneralLoaded && document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
                     if (doc.exists) {
                         const data = doc.data();
                         if (data.storeName && document.getElementById('setStoreName')) document.getElementById('setStoreName').value = data.storeName;
                         if (data.storeSubName && document.getElementById('setStoreSubName')) document.getElementById('setStoreSubName').value = data.storeSubName;
                         if (data.whatsapp && document.getElementById('setWhatsappPhone')) document.getElementById('setWhatsappPhone').value = data.whatsapp;
+                        if (data.address !== undefined && document.getElementById('setStoreAddress')) document.getElementById('setStoreAddress').value = data.address;
+                        if (data.mapUrl !== undefined && document.getElementById('setStoreMapUrl')) document.getElementById('setStoreMapUrl').value = data.mapUrl;
                         if (data.announcement && document.getElementById('setAnnouncementText')) document.getElementById('setAnnouncementText').value = data.announcement;
                         if (data.announcementMode && document.getElementById('setAnnouncementMode')) document.getElementById('setAnnouncementMode').value = data.announcementMode; syncAdminCheckboxes();
                         if (data.adminHeaderTitle && document.getElementById('setAdminHeaderTitle')) document.getElementById('setAdminHeaderTitle').value = data.adminHeaderTitle;
@@ -9526,9 +9589,12 @@
                         }
                     }
                 window.__bayanGeneralLoaded = true;
-                }).catch(err => { window.__bayanGeneralLoaded = true; console.warn("Firestore general settings fetch note:", err); });
+                window.__bayanGeneralLoadFailed = false;
+                }, err => { window.__bayanGeneralLoaded = false; window.__bayanGeneralLoadFailed = true; console.warn("Firestore general settings fetch note:", err); });
 
-                db.collection('settings').doc('shipping').get().then(doc => {
+                if (window.__bayanShippingUnsub) window.__bayanShippingUnsub();
+                window.__bayanShippingUnsub = db.collection('settings').doc('shipping').onSnapshot(doc => {
+                    if (window.__bayanShippingLoaded && document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
                     if (doc.exists) {
                         const s = doc.data();
                         if (Array.isArray(s.rates)) { customShippingZones = s.rates; renderCustomShippingZones(); }
@@ -9549,7 +9615,8 @@
                         }
                     }
                 window.__bayanShippingLoaded = true;
-                }).catch(err => { window.__bayanShippingLoaded = true; console.warn("Firestore shipping settings fetch note:", err); });
+                window.__bayanShippingLoadFailed = false;
+                }, err => { window.__bayanShippingLoaded = false; window.__bayanShippingLoadFailed = true; console.warn("Firestore shipping settings fetch note:", err); });
 
                 // د. مزامنة إعدادات أمان ورمز مرور لوحة التحكم PIN من Firestore
                 db.collection('settings').doc('security').get().then(doc => {
@@ -9566,7 +9633,7 @@
 
         function saveStoreSettings(e) {
             e.preventDefault();
-            if (!window.__bayanGeneralLoaded) { alert('⏳ استنى ثانية لحد ما إعدادات المتجر تتحمل من السحابة، وبعدين احفظ عشان ما يتمسحش حاجة.'); return; }
+            if (!window.__bayanGeneralLoaded) { alert(window.__bayanGeneralLoadFailed ? '⚠️ إعدادات المتجر ما اتحملتش من السحابة، فالحفظ واقف عشان ما يكتبش قيم فاضية فوق إعداداتك. راجع تسجيل Firebase وافتح اللوحة تاني.' : '⏳ استنى ثانية لحد ما إعدادات المتجر تتحمل من السحابة، وبعدين احفظ عشان ما يتمسحش حاجة.'); return; }
             const storeName = document.getElementById('setStoreName').value.trim();
             const storeSubName = document.getElementById('setStoreSubName')?.value.trim() || 'BAYAN FASHION';
             const whatsapp = document.getElementById('setWhatsappPhone').value.trim();
@@ -9577,6 +9644,30 @@
             const adminHeaderSubtitle = document.getElementById('setAdminHeaderSubtitle')?.value.trim() || 'BAYAN STORE CLOUD MANAGER';
             const adminHeaderEmblem = document.getElementById('setAdminHeaderEmblem')?.value.trim() || '👑';
             const newPin = (document.getElementById('setAdminPin')?.value || '').trim();
+
+            // رابط سوشيال في خانة غلط (تيليجرام في خانة تيك توك مثلاً) ما يتحفظش
+            const socialChecks = [
+                ['setFacebookUrl', 'فيسبوك', ['facebook.com', 'fb.com', 'fb.watch']],
+                ['setInstagramUrl', 'إنستجرام', ['instagram.com', 'instagr.am']],
+                ['setTiktokUrl', 'تيك توك', ['tiktok.com']],
+                ['setWhatsappChannelUrl', 'قناة واتساب', ['whatsapp.com', 'wa.me']]
+            ];
+            for (const [id, label, hosts] of socialChecks) {
+                const el = document.getElementById(id);
+                const val = (el?.value || '').trim();
+                if (!val) continue;
+                let ok = false;
+                try {
+                    const u = new URL(val);
+                    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+                    ok = /^https?:$/.test(u.protocol) && hosts.some(h => host === h || host.endsWith('.' + h));
+                } catch (err) { ok = false; }
+                if (!ok) {
+                    alert(`❌ رابط ${label} مش رابط ${label} صحيح — راجعه أو سيب الخانة فاضية، وبعدين احفظ.`);
+                    if (el) el.focus();
+                    return;
+                }
+            }
 
             if (newPin && newPin.length >= 4) {
                 const verifyCurrent = prompt('🔐 لتأكيد تغيير رمز الأمان، أدخل رمز PIN الحالي:');
@@ -9623,6 +9714,8 @@
                 tiktokUrl: document.getElementById('setTiktokUrl')?.value.trim() || '',
                 whatsappChannelUrl: document.getElementById('setWhatsappChannelUrl')?.value.trim() || '',
                 accentColor: document.getElementById('setAccentColor')?.value || '#e11d48',
+                address: document.getElementById('setStoreAddress')?.value.trim() || '',
+                mapUrl: document.getElementById('setStoreMapUrl')?.value.trim() || '',
                 vodafoneCashNumber: document.getElementById('setVodafoneCash')?.value.trim() || '',
                 instapayAddress: document.getElementById('setInstapay')?.value.trim() || ''
             };
@@ -9645,10 +9738,10 @@
                     showFastSaveToast("🎨 تم تحديث شعار المتجر والإعدادات!");
                 }).catch(err => {
                     console.warn("Cloud settings sync note:", err);
-                    alert("✅ تم حفظ الإعدادات والشعار محلياً!");
+                    alert("⚠️ الإعدادات ما وصلتش للمتجر — راجع تسجيل Firebase وحاول تاني. اللي شايفه هنا محلي بس.");
                 });
             } else {
-                alert("✅ تم حفظ إعدادات المتجر والشعار بنجاح!");
+                alert("⚠️ الإعدادات ما اتحفظتش سحابياً — Firebase غير متاح.");
             }
         }
 
@@ -9659,7 +9752,7 @@
             const wrap = document.getElementById('customShippingZonesList');
             if (!wrap) return;
             if (!customShippingZones.length) {
-                wrap.innerHTML = '<div style="font-size:0.8rem;color:#64748b;">لم تُضف مناطق مخصصة بعد — سيتم استخدام سعر التوصيل الافتراضي.</div>';
+                wrap.innerHTML = '<div style="font-size:0.8rem;color:#64748b;">لم تُضف مناطق شحن بعد — أضف المحافظات والأحياء التي توصل لها فقط عشان تظهر للعميل في المتجر.</div>';
                 return;
             }
             wrap.innerHTML = customShippingZones.map((z, idx) => `
@@ -9719,6 +9812,7 @@
         }
 
         function addCustomShippingZone() {
+            if (!window.__bayanShippingLoaded) { alert('⏳ استنى لحد ما مناطق الشحن تتحمل من السحابة، عشان الإضافة ما تمسحش المناطق الموجودة.'); return; }
             const govEl = document.getElementById('inpNewShippingGovName');
             const distEl = document.getElementById('inpNewShippingDistrictName');
             const feeEl = document.getElementById('inpNewShippingZoneFee');
@@ -9746,27 +9840,49 @@
                 renderCustomShippingZones();
             }
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
-            if (db) {
-                db.collection('settings').doc('shipping').set({ rates: customShippingZones, updatedAt: new Date().toISOString() }, { merge: true }).catch(console.warn);
+            if (!db) {
+                if (typeof showFastSaveToast === 'function') showFastSaveToast('⚠️ منطقة الشحن ما اتحفظتش — Firebase غير متاح');
+                return;
             }
-            if (typeof showFastSaveToast === 'function') {
-                showFastSaveToast(wasEditing ? `💾 تم تعديل (${fullName}) وحفظها سحابياً!` : `📍 تمت إضافة (${fullName}) وحفظها في الشحن!`);
-            }
+            db.collection('settings').doc('shipping').set({ rates: customShippingZones, updatedAt: new Date().toISOString() }, { merge: true })
+                .then(() => {
+                    if (typeof showFastSaveToast === 'function') {
+                        showFastSaveToast(wasEditing ? `💾 تم تعديل (${fullName}) وحفظها سحابياً!` : `📍 تمت إضافة (${fullName}) وحفظها في الشحن!`);
+                    }
+                })
+                .catch((err) => {
+                    console.warn(err);
+                    if (typeof showFastSaveToast === 'function') showFastSaveToast('⚠️ منطقة الشحن ما وصلتش للمتجر — راجع تسجيل Firebase');
+                });
         }
 
         function removeCustomShippingZone(idx) {
+            if (!window.__bayanShippingLoaded) { alert('⏳ استنى لحد ما مناطق الشحن تتحمل من السحابة قبل الحذف.'); return; }
+            const removed = customShippingZones[idx];
             customShippingZones.splice(idx, 1);
             renderCustomShippingZones();
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
-            if (db) {
-                db.collection('settings').doc('shipping').set({ rates: customShippingZones, updatedAt: new Date().toISOString() }, { merge: true }).catch(console.warn);
+            if (!db) {
+                if (removed) customShippingZones.splice(idx, 0, removed);
+                renderCustomShippingZones();
+                if (typeof showFastSaveToast === 'function') showFastSaveToast('⚠️ الحذف ما اتحفظش — Firebase غير متاح');
+                return;
             }
-            if (typeof showFastSaveToast === 'function') showFastSaveToast('🗑️ تم حذف منطقة الشحن ومزامنة التغيير سحابياً!');
+            db.collection('settings').doc('shipping').set({ rates: customShippingZones, updatedAt: new Date().toISOString() }, { merge: true })
+                .then(() => {
+                    if (typeof showFastSaveToast === 'function') showFastSaveToast('🗑️ تم حذف منطقة الشحن ومزامنة التغيير سحابياً!');
+                })
+                .catch((err) => {
+                    console.warn(err);
+                    if (removed) customShippingZones.splice(idx, 0, removed);
+                    renderCustomShippingZones();
+                    if (typeof showFastSaveToast === 'function') showFastSaveToast('⚠️ الحذف ما وصلش للمتجر — راجع تسجيل Firebase');
+                });
         }
 
         function saveShippingSettings(e) {
             e.preventDefault();
-            if (!window.__bayanShippingLoaded) { alert('⏳ استنى ثانية لحد ما إعدادات الشحن تتحمل من السحابة، وبعدين احفظ عشان المناطق ما تتمسحش.'); return; }
+            if (!window.__bayanShippingLoaded) { alert(window.__bayanShippingLoadFailed ? '⚠️ إعدادات الشحن ما اتحملتش من السحابة، فالحفظ واقف عشان المناطق ما تتمسحش. راجع تسجيل Firebase وافتح اللوحة تاني.' : '⏳ استنى ثانية لحد ما إعدادات الشحن تتحمل من السحابة، وبعدين احفظ عشان المناطق ما تتمسحش.'); return; }
             const shipDefaultEl = document.getElementById('setShipDefault');
             const rawDefaultFee = shipDefaultEl ? shipDefaultEl.value : '';
             const fallbackFee = (window.BAYAN_SHIPPING_SETTINGS && window.BAYAN_SHIPPING_SETTINGS.defaultFee !== undefined) ? Number(window.BAYAN_SHIPPING_SETTINGS.defaultFee) : 0;
@@ -9802,10 +9918,10 @@
                     })
                     .catch(err => {
                         console.warn("Shipping settings sync error:", err);
-                        alert("✅ تم حفظ أسعار الشحن محلياً (تنبيه المزامنة السحابية: " + err.message + ")");
+                        alert("⚠️ أسعار الشحن ما وصلتش للمتجر — راجع تسجيل Firebase وحاول تاني. (" + err.message + ")");
                     });
             } else {
-                alert("✅ تم حفظ أسعار الشحن والتوصيل بنجاح!");
+                alert("⚠️ أسعار الشحن ما اتحفظتش سحابياً — Firebase غير متاح.");
             }
         }
 
@@ -11316,7 +11432,8 @@ ${itemsSummary}
         async function saveProductReviews(prod) {
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             if (!db) throw new Error('جاري الاتصال بالسحابة');
-            await db.collection('products').doc(prod.firestoreId || prod.id).set({ reviews: prod.reviews || [] }, { merge: true });
+            await db.collection('products').doc(prod.firestoreId || prod.id).set({ reviews: prod.reviews || [], updatedAt: new Date().toISOString() }, { merge: true });
+            if (window.BayanAdminVisibility) await window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
         }
 
         async function toggleProductReviewApproval(productId, reviewId, checked) {
@@ -11462,6 +11579,7 @@ ${itemsSummary}
             if (window._bvcSelectedIds.size === 0) { alert('⚠️ يرجى تحديد منتج واحد على الأقل بالضغط على صورته!'); return; }
             const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
             if (!db) { alert('⚠️ غير متصل بقاعدة البيانات حالياً'); return; }
+            let savedChunks = 0;
             try {
                 const ids = Array.from(window._bvcSelectedIds);
                 for (let i = 0; i < ids.length; i += 20) {
@@ -11469,13 +11587,17 @@ ${itemsSummary}
                     await Promise.all(chunk.map(id =>
                         db.collection('products').doc(id).set({ category: cat, categoryName: cat, updatedAt: new Date().toISOString() }, { merge: true })
                     ));
+                    savedChunks++;
                 }
-                if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+                if (window.BayanAdminVisibility) await window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
                 window._bvcSelectedIds.clear();
                 renderBulkVisualCategorizerGrid();
                 if (typeof showFastSaveToast === 'function') showFastSaveToast(`✅ تم تصنيف (${ids.length}) منتج داخل قسم «${cat}» بنجاح!`);
                 else alert(`✅ تم تصنيف (${ids.length}) منتج داخل قسم «${cat}» بنجاح!`);
             } catch (err) {
+                if (savedChunks > 0 && window.BayanAdminVisibility) {
+                    try { await window.BayanAdminVisibility.bumpCatalogVersionInCloud(true); } catch (_) { }
+                }
                 alert('❌ حدث خطأ أثناء التصنيف: ' + err.message);
             }
         }

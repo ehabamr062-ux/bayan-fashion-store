@@ -112,10 +112,18 @@
             contactItems.push(`<a href="${esc(meta.mapUrl || '#')}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:10px; padding:11px 14px; background:#fefce8; color:#854d0e; border-radius:12px; font-weight:800; font-size:0.86rem; text-decoration:none;"><i class="fa-solid fa-location-dot" style="color:#d97706;"></i><span>${esc(meta.address || 'الموقع الجغرافي على الخريطة')}</span></a>`);
         }
 
+        // أيقونة كل منصة تظهر بس لو الرابط نطاقه بتاع المنصة فعلاً
+        const socialOk = (url, hosts) => {
+            try {
+                const u = new URL(String(url || '').trim());
+                const host = u.hostname.toLowerCase().replace(/^www\./, '');
+                return /^https?:$/.test(u.protocol) && hosts.some(h => host === h || host.endsWith('.' + h));
+            } catch (e) { return false; }
+        };
         const socialLinks = [
-            meta.facebook ? `<a href="${esc(meta.facebook)}" target="_blank" rel="noopener" style="width:38px;height:38px;border-radius:10px;background:#eff6ff;color:#1d4ed8;display:inline-flex;align-items:center;justify-content:center;"><i class="fa-brands fa-facebook-f"></i></a>` : '',
-            meta.instagram ? `<a href="${esc(meta.instagram)}" target="_blank" rel="noopener" style="width:38px;height:38px;border-radius:10px;background:#fdf2f8;color:#db2777;display:inline-flex;align-items:center;justify-content:center;"><i class="fa-brands fa-instagram"></i></a>` : '',
-            meta.tiktok ? `<a href="${esc(meta.tiktok)}" target="_blank" rel="noopener" style="width:38px;height:38px;border-radius:10px;background:#f1f5f9;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;"><i class="fa-brands fa-tiktok"></i></a>` : ''
+            socialOk(meta.facebook, ['facebook.com', 'fb.com', 'fb.watch']) ? `<a href="${esc(meta.facebook)}" target="_blank" rel="noopener" style="width:38px;height:38px;border-radius:10px;background:#eff6ff;color:#1d4ed8;display:inline-flex;align-items:center;justify-content:center;"><i class="fa-brands fa-facebook-f"></i></a>` : '',
+            socialOk(meta.instagram, ['instagram.com', 'instagr.am']) ? `<a href="${esc(meta.instagram)}" target="_blank" rel="noopener" style="width:38px;height:38px;border-radius:10px;background:#fdf2f8;color:#db2777;display:inline-flex;align-items:center;justify-content:center;"><i class="fa-brands fa-instagram"></i></a>` : '',
+            socialOk(meta.tiktok, ['tiktok.com']) ? `<a href="${esc(meta.tiktok)}" target="_blank" rel="noopener" style="width:38px;height:38px;border-radius:10px;background:#f1f5f9;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;"><i class="fa-brands fa-tiktok"></i></a>` : ''
         ].filter(Boolean).join('');
 
         const wrap = document.createElement('div');

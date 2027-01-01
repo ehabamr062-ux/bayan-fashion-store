@@ -9,7 +9,7 @@
 
     async function persistCustomStoreCategories() {
         const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
-        if (!db) return;
+        if (!db) throw new Error('Firebase غير متاح');
         await db.collection('settings').doc('categories').set({
             list: window._adminCustomCategories,
             updatedAt: new Date().toISOString()
@@ -98,11 +98,18 @@
         if (!name) return;
         if (!window._adminCustomCategories.includes(name)) {
             window._adminCustomCategories.push(name);
-            await persistCustomStoreCategories();
+            try {
+                await persistCustomStoreCategories();
+            } catch (err) {
+                window._adminCustomCategories = window._adminCustomCategories.filter(c => c !== name);
+                renderCustomStoreCategoriesList();
+                if (typeof showFastSaveToast === 'function') showFastSaveToast('⚠️ القسم ما اتحفظش — راجع تسجيل Firebase');
+                return;
+            }
         }
         if (inp) inp.value = '';
         renderCustomStoreCategoriesList();
-        if (typeof showFastSaveToast === 'function') showFastSaveToast(`✅ تمت إضافة قسم «${name}» وسيظهر في المتجر فوراً!`);
+        if (typeof showFastSaveToast === 'function') showFastSaveToast(`✅ تمت إضافة قسم «${name}» — هيظهر في المتجر أول ما يبقى فيه منتجات عليه`);
     };
 
     window.editCustomStoreCategory = async function (idx) {
@@ -111,17 +118,28 @@
         const newName = (prompt('✏️ اكتب الاسم الجديد للقسم:', oldName) || '').trim();
         if (!newName || newName === oldName) return;
         window._adminCustomCategories[idx] = newName;
-        await persistCustomStoreCategories();
-        const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
-        if (db && typeof adminProductsList !== 'undefined') {
-            const affected = adminProductsList.filter(p => String(p.category || '').trim() === oldName);
-            for (let i = 0; i < affected.length; i += 20) {
-                await Promise.all(affected.slice(i, i + 20).map(p =>
-                    db.collection('products').doc(p.firestoreId || p.id).set({ category: newName, categoryName: newName, updatedAt: new Date().toISOString() }, { merge: true })
-                ));
+        try {
+            await persistCustomStoreCategories();
+            const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
+            if (!db) throw new Error('Firebase غير متاح');
+            if (typeof adminProductsList !== 'undefined') {
+                // منتجات بيان الكبير اسم القسم الظاهر في categoryName والكود في category، فندور على الاتنين
+                const affected = adminProductsList.filter(p =>
+                    String(p.category || '').trim() === oldName || String(p.categoryName || '').trim() === oldName);
+                for (let i = 0; i < affected.length; i += 20) {
+                    await Promise.all(affected.slice(i, i + 20).map(p =>
+                        db.collection('products').doc(p.firestoreId || p.id).set({ category: newName, categoryName: newName, updatedAt: new Date().toISOString() }, { merge: true })
+                    ));
+                }
+                affected.forEach(p => { p.category = newName; p.categoryName = newName; });
             }
+            if (window.BayanAdminVisibility) await window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
+        } catch (err) {
+            window._adminCustomCategories[idx] = oldName;
+            renderCustomStoreCategoriesList();
+            if (typeof showFastSaveToast === 'function') showFastSaveToast('⚠️ تعديل القسم ما اكتملش — راجع تسجيل Firebase');
+            return;
         }
-        if (window.BayanAdminVisibility) window.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
         renderCustomStoreCategoriesList();
         if (typeof showFastSaveToast === 'function') showFastSaveToast(`✅ تم تعديل القسم إلى «${newName}» وتحديث منتجاته!`);
     };
@@ -130,9 +148,16 @@
         const name = window._adminCustomCategories[idx];
         if (!name || !confirm(`هل أنت متأكد من حذف القسم «${name}»؟`)) return;
         window._adminCustomCategories.splice(idx, 1);
-        await persistCustomStoreCategories();
+        try {
+            await persistCustomStoreCategories();
+        } catch (err) {
+            window._adminCustomCategories.splice(idx, 0, name);
+            renderCustomStoreCategoriesList();
+            if (typeof showFastSaveToast === 'function') showFastSaveToast('⚠️ حذف القسم ما اتحفظش — راجع تسجيل Firebase');
+            return;
+        }
         renderCustomStoreCategoriesList();
-        if (typeof showFastSaveToast === 'function') showFastSaveToast(`🗑️ تم حذف القسم «${name}» بنجاح!`);
+        if (typeof showFastSaveToast === 'function') showFastSaveToast(`🗑️ اتحذف القسم «${name}» من القائمة — منتجاته لسه موجودة وهتفضل ظاهرة بقسمها`);
     };
 
     // حقن زر "📂 إدارة الأقسام" + خانة "الحد الأدنى لقيمة الطلب في المتجر" ديناميكياً

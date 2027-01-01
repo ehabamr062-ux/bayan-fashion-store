@@ -1289,15 +1289,9 @@
 
             if (modifiedProds.length) {
                 await updateChangedProductsInIdb(modifiedProds);
-                if (root.BayanAdminVisibility && typeof root.BayanAdminVisibility.bumpCatalogVersionInCloud === 'function') {
-                    root.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
-                }
             }
             if (typeof root.filterAdminProducts === 'function') root.filterAdminProducts();
             if (typeof root.updateProductsStats === 'function') root.updateProductsStats();
-            if (root.BayanAdminVisibility && typeof root.BayanAdminVisibility.bumpCatalogVersionInCloud === 'function') {
-                root.BayanAdminVisibility.bumpCatalogVersionInCloud(true);
-            }
 
             const secs = ((Date.now() - tStart) / 1000).toFixed(1);
             if (statusEl) {
@@ -1313,6 +1307,10 @@
             if (statusEl) statusEl.textContent = `❌ خطأ: ${err && err.message ? err.message : err}`;
             alert('❌ حدث خطأ أثناء الحفظ الجماعي: ' + (err && err.message ? err.message : err));
         } finally {
+            // إشارة التحديث حتى لو فشل في النص، طالما منتج واحد اتحفظ فعلاً
+            if (savedProducts > 0 && root.BayanAdminVisibility && typeof root.BayanAdminVisibility.bumpCatalogVersionInCloud === 'function') {
+                try { await root.BayanAdminVisibility.bumpCatalogVersionInCloud(true); } catch (_) { }
+            }
             bulkState.isRunning = false;
             if (stopBtn) stopBtn.style.display = 'none';
             renderBulkTable();

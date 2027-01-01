@@ -189,34 +189,54 @@
     }
 
     let _catalogVersionBumpTimer = null;
+    let _catalogVersionBumpWaiters = [];
     function bumpCatalogVersionInCloud(immediate = false) {
-        const doBump = () => {
-            const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
-            const nowTs = Date.now();
-            window.storeVisibilityConfig.catalogVersion = nowTs;
-            if (typeof BayanIDB !== 'undefined') {
-                BayanIDB.setItem('bayan_store_visibility', JSON.stringify(window.storeVisibilityConfig));
-            }
-            if (db) {
+        // بيرجع Promise بيتحقق بعد تأكيد Firebase، عشان اللي بينادي يقدر
+        // يستنى الإشارة فعلاً وما يعلنش نجاح قبل ما توصل.
+        const bumpPromise = new Promise((resolve, reject) => {
+            _catalogVersionBumpWaiters.push({ resolve, reject });
+            const doBump = () => {
+                const waiters = _catalogVersionBumpWaiters;
+                _catalogVersionBumpWaiters = [];
+                const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
+                if (!db) {
+                    const err = new Error('Firebase غير متاح — إشارة تحديث المتجر ما وصلتش');
+                    waiters.forEach(w => w.reject(err));
+                    return;
+                }
+                // عدّاد على السيرفر بدل ساعة جهاز اللوحة، فالإشارة دايماً أحدث
+                // مهما كانت ساعة الجهاز متأخرة أو متقدمة.
+                const inc = (window.firebase && firebase.firestore && firebase.firestore.FieldValue)
+                    ? firebase.firestore.FieldValue.increment(1)
+                    : Date.now();
                 db.collection('settings').doc('visibility').set({
-                    catalogVersion: nowTs,
+                    catalogVersion: inc,
                     updatedAt: new Date().toISOString()
-                }, { merge: true }).catch(() => { });
+                }, { merge: true }).then(() => {
+                    waiters.forEach(w => w.resolve(true));
+                }).catch((err) => {
+                    console.warn('[Visibility] Catalog version bump failed:', err);
+                    if (typeof window.showFastSaveToast === 'function') {
+                        window.showFastSaveToast('⚠️ التعديل اتحفظ لكن إشارة تحديث المتجر ما وصلتش — راجع تسجيل Firebase');
+                    }
+                    waiters.forEach(w => w.reject(err));
+                });
+            };
+            if (immediate) {
+                clearTimeout(_catalogVersionBumpTimer);
+                doBump();
+            } else {
+                clearTimeout(_catalogVersionBumpTimer);
+                _catalogVersionBumpTimer = setTimeout(doBump, 350);
             }
-        };
-        if (immediate) {
-            clearTimeout(_catalogVersionBumpTimer);
-            doBump();
-        } else {
-            clearTimeout(_catalogVersionBumpTimer);
-            _catalogVersionBumpTimer = setTimeout(doBump, 350);
-        }
+        });
+        bumpPromise.catch(() => { }); // اللي مش مستني ما يطلعش خطأ غير معالج
+        return bumpPromise;
     }
 
     async function persistStoreVisibilityConfig(toastMsg) {
         const cfg = {
             ...window.storeVisibilityConfig,
-            catalogVersion: Date.now(),
             updatedAt: new Date().toISOString()
         };
         window.storeVisibilityConfig = cfg;
@@ -232,15 +252,20 @@
         }
 
         const db = (typeof getBayanDb === 'function') ? getBayanDb() : null;
+        let cloudOk = false;
         if (db) {
             try {
+                const inc = (window.firebase && firebase.firestore && firebase.firestore.FieldValue)
+                    ? firebase.firestore.FieldValue.increment(1)
+                    : Date.now();
                 await Promise.all([
-                    db.collection('settings').doc('visibility').set(cfg, { merge: true }),
+                    db.collection('settings').doc('visibility').set({ ...cfg, catalogVersion: inc }, { merge: true }),
                     db.collection('settings').doc('shipping').set({
                         showStockCountToCustomers: cfg.showStockCounts !== false,
                         updatedAt: cfg.updatedAt
                     }, { merge: true })
                 ]);
+                cloudOk = true;
             } catch (err) {
                 console.warn('[Visibility] Cloud sync warning:', err);
             }
@@ -248,7 +273,9 @@
 
         renderVisibilitySidebarState();
         if (typeof window.showFastSaveToast === 'function') {
-            window.showFastSaveToast(toastMsg || '⚡ تم التحديث والمزامنة مع المتجر الإلكتروني فوراً!');
+            window.showFastSaveToast(cloudOk
+                ? (toastMsg || '⚡ تم التحديث والمزامنة مع المتجر الإلكتروني فوراً!')
+                : '⚠️ ما وصلش للمتجر — راجع تسجيل Firebase وحاول تاني');
         }
     }
 

@@ -12,15 +12,24 @@
 (function (window) {
   'use strict';
 
-  const DEFAULT_SHIPPING_RATES = [
-    { id: 'cairo', name: 'القاهرة', fee: 55 },
-    { id: 'giza', name: 'الجيزة', fee: 55 },
-    { id: 'alex', name: 'الإسكندرية', fee: 65 },
-    { id: 'delta', name: 'محافظات الدلتا (المنصورة، طنطا، الزقازيق...)', fee: 70 },
-    { id: 'canal', name: 'مدن القناة (الإسماعيلية، بورسعيد، السويس)', fee: 75 },
-    { id: 'upper', name: 'محافظات الصعيد (المنيا، أسيوط، سوهاج، قنا، أسوان)', fee: 85 },
-    { id: 'redsea', name: 'البحر الأحمر وشرم الشيخ ومطروح', fee: 95 }
-  ];
+  // مفيش مناطق شحن افتراضية: قائمة الشحن للزبون هي فقط المناطق/المحافظات والأحياء
+  // اللي صاحب المحل ضافها بنفسه في لوحة التحكم (مثال: القليوبية - بنها)، بأسمائها وأسعارها كما هي.
+  const DEFAULT_SHIPPING_RATES = [];
+
+
+  // كلمة «لجميع المحافظات» متشالة من واجهة المتجر: صاحب المحل بيضيف من اللوحة
+  // المحافظات والأحياء اللي بيشحن لها بس، فمفيش ادعاء تغطية كاملة.
+  function stripAllGovernoratesClaim(text) {
+    return String(text || '')
+      .replace(/\s*(?:و)?(?:شحن|توصيل)(?:\s+سريع|\s+مجاني)?\s+لجميع\s+محافظات\s+مصر/g, '')
+      .replace(/\s*(?:و)?(?:شحن|توصيل)(?:\s+سريع|\s+مجاني)?\s+لجميع\s+المحافظات/g, '')
+      .replace(/\s*لجميع\s+محافظات\s+مصر/g, '')
+      .replace(/\s*لجميع\s+المحافظات/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/^\s*[•،.]\s*/, '')
+      .replace(/\s+([،.])/g, '$1')
+      .trim();
+  }
 
   const STATUS_MAP = {
     new: { label: 'جديد — قيد المراجعة', idx: 0, cls: 'bg-amber-100 text-amber-800' },
@@ -36,8 +45,8 @@
     shopId: 'SHOP_DEMO',
     settings: {
       storeName: 'المتجر الإلكتروني',
-      tagline: 'أزياء عصرية وشحن لجميع المحافظات',
-      announcement: 'شحن سريع لجميع المحافظات • معاينة قبل الاستلام • الدفع عند الاستلام',
+      tagline: 'أزياء عصرية',
+      announcement: 'معاينة قبل الاستلام • الدفع عند الاستلام',
       accentColor: '#e11d48',
       logoUrl: '',
       whatsappNumber: '',
@@ -250,6 +259,14 @@
           </div>
           <button type="button" onclick="copyText('${escapeHTML(ipa)}', 'تم نسخ عنوان إنستا باي')" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 font-bold text-amber-950 shrink-0">نسخ</button>
         </div>`;
+    } else if (state.settings.prepaidShippingMode === 'mandatory') {
+      // سياسة الشحن مقدماً لازم تبقى صريحة: الشحن بس مقدماً، وقيمة المنتج عند الاستلام
+      const govEl = document.getElementById(selectId.replace('-payment', '-gov'));
+      const gov = govEl ? resolveShippingChoice(govEl.value) : { selected: false, fee: 0 };
+      hint.classList.remove('hidden');
+      hint.innerHTML = gov.selected && !gov.shippingTbd && gov.fee > 0
+        ? `<div class="text-xs font-bold">💳 مصاريف الشحن <strong>${formatEGP(gov.fee)}</strong> تُسدد مقدماً لتأكيد الطلب، وقيمة المنتجات بس هي اللي تدفعها عند الاستلام.</div>`
+        : '<div class="text-xs font-bold">💳 مصاريف الشحن تُسدد مقدماً لتأكيد الطلب، وقيمة المنتجات بس هي اللي تدفعها عند الاستلام. اختر المحافظة / المنطقة عشان تعرف مبلغ الشحن.</div>';
     } else {
       hint.classList.add('hidden');
       hint.innerHTML = '';
@@ -263,6 +280,17 @@
     if (digits.startsWith('01') && digits.length === 11) digits = '2' + digits;
     else if (digits.startsWith('1') && digits.length === 10) digits = '20' + digits;
     return digits;
+  }
+
+  // رابط اجتماعي يظهر بأيقونته بس لو نطاقه فعلاً بتاع المنصة دي
+  // (رابط تيليجرام محطوط في خانة تيك توك كان بيفتح تيليجرام بأيقونة تيك توك)
+  function isSocialUrlFor(url, hosts) {
+    try {
+      const u = new URL(String(url || '').trim());
+      if (!/^https?:$/.test(u.protocol)) return false;
+      const host = u.hostname.toLowerCase().replace(/^www\./, '');
+      return hosts.some(h => host === h || host.endsWith('.' + h));
+    } catch (_) { return false; }
   }
 
   function normalizeColors(rawColors) {
@@ -422,8 +450,7 @@
     setText('header-brand-name', name);
     setText('footer-brand-name', name);
     setText('footer-copy-name', name);
-    setText('header-brand-tagline', s.tagline || 'أزياء عصرية وشحن لجميع المحافظات');
-    setText('announcement-text', s.announcement || '');
+    setText('header-brand-tagline', stripAllGovernoratesClaim(s.tagline) || 'أزياء عصرية');
     const annBar = document.getElementById('announcement-bar');
     if (annBar) annBar.style.display = s.announcement ? '' : 'none';
     const annText = document.getElementById('announcement-text');
@@ -433,10 +460,17 @@
       annBar.style.overflow = tickerOn ? 'hidden' : '';
     }
     if (annText) {
-      annText.style.display = tickerOn ? 'inline-block' : '';
-      annText.style.whiteSpace = tickerOn ? 'nowrap' : '';
-      annText.style.paddingLeft = tickerOn ? '100%' : '';
-      annText.style.animation = tickerOn ? 'bayan-news-ticker 14s linear infinite' : '';
+      // أربع نسخ متطابقة عشان الحلقة تكمل من غير ما النص يتقص أو يسيب فراغ حتى على الشاشات العريضة
+      annText.style.display = '';
+      annText.style.whiteSpace = '';
+      annText.style.paddingLeft = '';
+      annText.style.animation = '';
+      if (tickerOn && s.announcement) {
+        const copy = `<span class="ticker-copy">${escapeHTML(s.announcement)}</span>`;
+        annText.innerHTML = copy + copy + copy + copy;
+      } else {
+        annText.textContent = s.announcement || '';
+      }
     }
     setText('footer-year', String(new Date().getFullYear()));
 
@@ -459,9 +493,10 @@
     if (trustGrid) {
       trustGrid.classList.toggle('hidden', s.showTrustBadges === false);
       if (Array.isArray(s.trustBadges)) {
+        // قيمة فاضية من اللوحة ما تمسحش النص الافتراضي وتسيب البطاقة فاضية
         s.trustBadges.forEach((tb, idx) => {
-          setText(`trust-${idx + 1}-title`, (tb && tb.title) || '');
-          setText(`trust-${idx + 1}-desc`, (tb && tb.desc) || '');
+          if (tb && String(tb.title || '').trim()) setText(`trust-${idx + 1}-title`, tb.title);
+          if (tb && String(tb.desc || '').trim()) setText(`trust-${idx + 1}-desc`, tb.desc);
         });
       }
     }
@@ -470,11 +505,11 @@
     const socialWrap = document.getElementById('footer-social-links');
     if (socialWrap) {
       const socials = [
-        { url: s.facebookUrl, icon: 'fa-brands fa-facebook-f', label: 'فيسبوك', cls: 'bg-blue-600 text-white' },
-        { url: s.instagramUrl, icon: 'fa-brands fa-instagram', label: 'إنستجرام', cls: 'bg-pink-600 text-white' },
-        { url: s.tiktokUrl, icon: 'fa-brands fa-tiktok', label: 'تيك توك', cls: 'bg-slate-900 text-white' },
-        { url: s.whatsappChannelUrl, icon: 'fa-brands fa-whatsapp', label: 'قناة واتساب', cls: 'bg-emerald-600 text-white' }
-      ].filter(x => x.url && /^https?:\/\//i.test(x.url));
+        { url: s.facebookUrl, hosts: ['facebook.com', 'fb.com', 'fb.watch'], icon: 'fa-brands fa-facebook-f', label: 'فيسبوك', cls: 'bg-blue-600 text-white' },
+        { url: s.instagramUrl, hosts: ['instagram.com', 'instagr.am'], icon: 'fa-brands fa-instagram', label: 'إنستجرام', cls: 'bg-pink-600 text-white' },
+        { url: s.tiktokUrl, hosts: ['tiktok.com'], icon: 'fa-brands fa-tiktok', label: 'تيك توك', cls: 'bg-slate-900 text-white' },
+        { url: s.whatsappChannelUrl, hosts: ['whatsapp.com', 'wa.me'], icon: 'fa-brands fa-whatsapp', label: 'قناة واتساب', cls: 'bg-emerald-600 text-white' }
+      ].filter(x => x.url && isSocialUrlFor(x.url, x.hosts));
       socialWrap.innerHTML = socials.map(x =>
         `<a href="${escapeHTML(x.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition ${x.cls}">
           <i class="${x.icon}"></i><span>${x.label}</span>
@@ -541,8 +576,8 @@
     try {
       const s = state.settings || {};
       const storeName = (s.storeName || 'المتجر الإلكتروني').trim();
-      const tagline = (s.tagline || 'أزياء عصرية وشحن لجميع المحافظات').trim();
-      const baseDesc = (s.heroSubtitle || `${storeName} — ${tagline}. تسوق أحدث الموديلات مع المعاينة قبل الاستلام وشحن سريع لجميع محافظات مصر.`).trim();
+      const tagline = (stripAllGovernoratesClaim(s.tagline) || 'أزياء عصرية').trim();
+      const baseDesc = (s.heroSubtitle || `${storeName} — ${tagline}. تسوق أحدث الموديلات مع المعاينة قبل الاستلام.`).trim();
       const defaultLogo = (() => {
         try { return new URL('icons/icon-512.png', window.location.href).toString(); } catch (_) { return 'icons/icon-512.png'; }
       })();
@@ -555,7 +590,7 @@
 
       if (focusedProd) {
         const prodTitle = `${focusedProd.name} | ${storeName}`;
-        const prodDesc = (focusedProd.description || `${focusedProd.name} (${focusedProd.category || 'أزياء'}) متوفر الآن في ${storeName} بسعر ${Number(focusedProd.price || 0)} ج.م مع شحن لجميع المحافظات.`).slice(0, 160);
+        const prodDesc = (focusedProd.description || `${focusedProd.name} (${focusedProd.category || 'أزياء'}) متوفر الآن في ${storeName} بسعر ${Number(focusedProd.price || 0)} ج.م.`).slice(0, 160);
         const prodImg = (Array.isArray(focusedProd.images) && focusedProd.images[0] && /^https?:\/\//i.test(focusedProd.images[0]))
           ? focusedProd.images[0]
           : storeImg;
@@ -693,27 +728,32 @@
       state.settings = {
         ...state.settings,
         storeName: d.storeName || d.shopName || d.name || state.settings.storeName,
-        tagline: d.storeSubName || d.tagline || d.subtitle || state.settings.tagline,
-        announcement: (d.announcement !== undefined ? d.announcement : (d.announcementBar !== undefined ? d.announcementBar : state.settings.announcement)),
+        tagline: stripAllGovernoratesClaim(d.storeSubName || d.tagline || d.subtitle || state.settings.tagline),
+        announcement: stripAllGovernoratesClaim(d.announcement !== undefined ? d.announcement : (d.announcementBar !== undefined ? d.announcementBar : state.settings.announcement)),
         announcementMode: d.announcementMode || state.settings.announcementMode || 'ticker',
         accentColor: d.accentColor || d.primaryColor || state.settings.accentColor,
         logoUrl: d.storeLogo || d.logoUrl || d.logo || '',
         whatsappNumber: d.whatsappNumber || d.whatsapp || d.phone || '',
         vodafoneCashNumber: d.vodafoneCashNumber || d.vodafoneCash || '',
         instapayAddress: d.instapayAddress || d.instapay || '',
-        freeShippingThreshold: Number(d.freeShippingThreshold ?? state.settings.freeShippingThreshold),
-        heroBadge: d.heroBadge || '',
+        // حد الشحن المجاني مصدره مستند الشحن بس؛ قيمة قديمة في الإعدادات العامة
+        // تتاخد فقط لو مستند الشحن لسه ما وصلش، عشان ما يحصلش سباق بين المستندين.
+        freeShippingThreshold: (!state._shippingThresholdLoaded && d.freeShippingThreshold !== undefined)
+          ? Number(d.freeShippingThreshold)
+          : state.settings.freeShippingThreshold,
+        heroBadge: stripAllGovernoratesClaim(d.heroBadge || ''),
         heroTitle: d.heroTitle || '',
-        heroSubtitle: d.heroSubtitle || '',
+        heroSubtitle: stripAllGovernoratesClaim(d.heroSubtitle || ''),
         showTrustBadges: d.showTrustBadges !== false,
-        trustBadges: Array.isArray(d.trustBadges) ? d.trustBadges : [],
+        trustBadges: Array.isArray(d.trustBadges) ? d.trustBadges.map(tb => ({ ...tb, title: stripAllGovernoratesClaim(tb && tb.title), desc: stripAllGovernoratesClaim(tb && tb.desc) })) : [],
         facebookUrl: d.facebookUrl || '',
         instagramUrl: d.instagramUrl || '',
         tiktokUrl: d.tiktokUrl || '',
         whatsappChannelUrl: d.whatsappChannelUrl || '',
         tgBotToken: d.tgBotToken || '',
         tgChatId: d.tgChatId || '',
-        address: d.address || d.storeAddress || d.location || state.settings.address || ''
+        address: d.address || d.storeAddress || d.location || state.settings.address || '',
+        mapUrl: d.mapUrl || d.googleMapsUrl || d.locationUrl || ''
       };
       // القائمة الجانبية (storefront_drawer.js) بتقرأ بيانات التواصل من هنا،
       // ومن غيرها كانت بتفضل على «يمكنك إضافة رقم الهاتف والعنوان...» على طول.
@@ -725,6 +765,7 @@
         whatsappNumber: state.settings.whatsappNumber,
         phone: state.settings.whatsappNumber,
         address: state.settings.address || '',
+        mapUrl: state.settings.mapUrl || '',
         facebookUrl: state.settings.facebookUrl,
         instagramUrl: state.settings.instagramUrl,
         tiktokUrl: state.settings.tiktokUrl
@@ -735,37 +776,31 @@
     function applyShippingSettingsData(d) {
       if (!d || typeof d !== 'object') return;
       if (d.defaultFee !== undefined) state.settings.defaultShippingFee = Math.max(0, Number(d.defaultFee) || 0);
-      if (Array.isArray(d.rates) && d.rates.length) {
-        state.shippingRates = d.rates.map((r, i) => ({
-          id: r.id || `gov_${i}`,
-          name: r.name || r.city || 'محافظة',
-          fee: Number(r.fee ?? r.price ?? 60)
-        }));
-      } else if (d.governorates && typeof d.governorates === 'object') {
-        const entries = Object.entries(d.governorates);
-        if (entries.length) {
-          state.shippingRates = entries.map(([name, fee], i) => ({
-            id: `gov_${i}`,
-            name,
-            fee: Number(fee || 60)
+      // قائمة الشحن = فقط المناطق اللي صاحب المحل ضافها في اللوحة، بأسمائها وأسعارها كما هي.
+      // مفيش مناطق افتراضية ولا توسعة أسماء ولا سعر مخترع.
+      if (Array.isArray(d.rates)) {
+        state.shippingRates = d.rates
+          .filter(r => r && String(r.name || r.city || '').trim())
+          .map((r, i) => ({
+            id: r.id || `gov_${i}`,
+            name: String(r.name || r.city).trim(),
+            fee: Math.max(0, Number(r.fee ?? r.price ?? 0) || 0)
           }));
-        }
-      } else if (d.cairoGiza !== undefined || d.alex !== undefined || d.delta !== undefined) {
-        state.shippingRates = [
-          { id: 'cairo', name: 'القاهرة', fee: Number(d.cairoGiza ?? 55) },
-          { id: 'giza', name: 'الجيزة', fee: Number(d.cairoGiza ?? 55) },
-          { id: 'alex', name: 'الإسكندرية', fee: Number(d.alex ?? 65) },
-          { id: 'delta', name: 'محافظات الدلتا (المنصورة، طنطا، الزقازيق...)', fee: Number(d.delta ?? 70) },
-          { id: 'canal', name: 'مدن القناة (الإسماعيلية، بورسعيد، السويس)', fee: Number(d.canal ?? 75) },
-          { id: 'upper', name: 'محافظات الصعيد (المنيا، أسيوط، سوهاج، قنا، أسوان)', fee: Number(d.upperEgypt ?? 85) },
-          { id: 'redsea', name: 'البحر الأحمر وشرم الشيخ ومطروح', fee: Number(d.remote ?? 95) }
-        ];
-      }
-      if (Array.isArray(d.rates) && d.rates.length === 0 && d.defaultFee !== undefined) {
-        state.shippingRates = [{ id: 'default', name: 'الشحن', fee: Math.max(0, Number(d.defaultFee) || 0) }];
+      } else if (d.governorates && typeof d.governorates === 'object') {
+        state.shippingRates = Object.entries(d.governorates)
+          .filter(([name]) => String(name).trim())
+          .map(([name, fee], i) => ({
+            id: `gov_${i}`,
+            name: String(name).trim(),
+            fee: Math.max(0, Number(fee) || 0)
+          }));
       }
       if (d.freeShippingThreshold !== undefined) {
-        state.settings.freeShippingThreshold = Number(d.freeShippingThreshold);
+        const thr = Number(d.freeShippingThreshold);
+        if (Number.isFinite(thr) && thr >= 0) {
+          state.settings.freeShippingThreshold = thr;
+          state._shippingThresholdLoaded = true;
+        }
       }
       if (d.minOrderAmount !== undefined) {
         state.settings.minOrderAmount = Math.max(0, Number(d.minOrderAmount) || 0);
@@ -785,6 +820,9 @@
           updatePdStockPill();
         }
       }
+      // قوائم المحافظات تتحدث بأسعار الشحن الجديدة مع الحفاظ على اختيار الزبون
+      populateGovSelect('qo-gov');
+      populateGovSelect('cc-gov');
     }
 
     // 1) Settings -> general (مستمع حي: أي تعديل في اللوحة يسمّع فوراً)
@@ -806,6 +844,8 @@
       applyShippingSettingsData(d);
       renderStorefront();
       if (typeof recalcQuickOrderSummary === 'function') recalcQuickOrderSummary();
+      if (typeof recalcCartCheckoutSummary === 'function') recalcCartCheckoutSummary();
+      if (typeof renderCartDrawer === 'function') renderCartDrawer();
     }, (err) => console.warn('Shipping live warning:', err));
 
     // 2.2) Visibility & Live Availability Control from Admin Panel (يسمّع فوراً في المتجر)
@@ -833,6 +873,10 @@
     let lastLoadedCacheTs = 0;
     let lastLoadedCatalogVer = 0;
     let isFetchingLiveProducts = false;
+    let pendingProductsFetch = null; // 'full' أو sinceIso — إشارة وصلت أثناء جلب ما تضيعش
+    let productsListenerActive = false;
+    let productsListenerReady = false;
+    let productsCacheSaveTimer = null;
 
     try {
       const metaRaw = localStorage.getItem(CACHE_META_KEY);
@@ -843,8 +887,16 @@
       }
     } catch (_) { }
 
+    function queuePendingProductsFetch() {
+      const pending = pendingProductsFetch;
+      pendingProductsFetch = null;
+      if (!pending || productsListenerReady) return;
+      if (pending === 'full') fetchLiveProductsFromFirestore();
+      else fetchIncrementalProductsFromFirestore(pending);
+    }
+
     async function fetchLiveProductsFromFirestore() {
-      if (isFetchingLiveProducts) return;
+      if (isFetchingLiveProducts) { pendingProductsFetch = 'full'; return; }
       isFetchingLiveProducts = true;
       try {
         const snap = await db.collection('products').get();
@@ -884,11 +936,15 @@
         renderStorefront();
       } finally {
         isFetchingLiveProducts = false;
+        queuePendingProductsFetch();
       }
     }
 
     async function fetchIncrementalProductsFromFirestore(sinceIso) {
-      if (isFetchingLiveProducts) return;
+      if (isFetchingLiveProducts) {
+        if (pendingProductsFetch !== 'full') pendingProductsFetch = sinceIso;
+        return;
+      }
       if (!Array.isArray(state.products) || state.products.length === 0) {
         return fetchLiveProductsFromFirestore();
       }
@@ -933,7 +989,83 @@
         return fetchLiveProductsFromFirestore();
       } finally {
         isFetchingLiveProducts = false;
+        queuePendingProductsFetch();
       }
+    }
+
+    // مستمع لحظي على المنتجات نفسها: أي تعديل سعر/صورة/مخزون أو حذف نهائي
+    // من اللوحة أو بيان الكبير أو طلب زبون يسمّع في المتجر المفتوح في ثواني،
+    // من غير اعتماد على إشارة catalogVersion ولا على ساعة جهاز اللوحة.
+    function applyLiveProductsList(list) {
+      state.products = list;
+      state.productsLoaded = true;
+      lastLoadedCacheTs = Date.now();
+      lastLoadedCatalogVer = Number(state.visibility?.catalogVersion || lastLoadedCacheTs);
+      try {
+        localStorage.setItem(CACHE_META_KEY, JSON.stringify({ ts: lastLoadedCacheTs, catalogVersion: lastLoadedCatalogVer }));
+      } catch (_) { }
+      clearTimeout(productsCacheSaveTimer);
+      productsCacheSaveTimer = setTimeout(() => {
+        if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.saveAllProducts === 'function') {
+          try { localStorage.setItem(`bayan_idb_source_${state.shopId}`, 'storefront'); } catch (_) { }
+          BayanIDB.saveAllProducts(state.products).catch(() => { });
+        }
+      }, 1500);
+      renderStorefront();
+      if (state.currentProduct && !document.getElementById('product-detail-modal').classList.contains('hidden')) {
+        const freshProd = state.products.find(p => p.id === state.currentProduct.id);
+        if (freshProd) {
+          state.currentProduct = freshProd;
+          ensureValidPdSelection(freshProd);
+          renderPdVariants();
+          updatePdStockPill();
+          renderPdOfferTiers();
+          recalcQuickOrderSummary();
+        } else if (typeof closeProductDetail === 'function') {
+          closeProductDetail();
+        }
+      }
+    }
+
+    function startProductsLiveListener() {
+      if (productsListenerActive) return;
+      productsListenerActive = true;
+      db.collection('products').onSnapshot((snap) => {
+        if (!productsListenerReady) {
+          productsListenerReady = true;
+          const list = [];
+          snap.forEach((doc) => {
+            const prod = normalizeProduct(doc.id, doc.data() || {});
+            if (prod.active !== false && prod.isFrozen !== true && prod.isDeleted !== true) list.push(prod);
+          });
+          applyLiveProductsList(list);
+          return;
+        }
+        const changes = typeof snap.docChanges === 'function' ? snap.docChanges() : [];
+        if (!changes.length) return;
+        const prodMap = new Map(state.products.map(p => [String(p.id), p]));
+        let touched = false;
+        changes.forEach((change) => {
+          const docId = String(change.doc.id);
+          if (change.type === 'removed') {
+            if (prodMap.delete(docId)) touched = true;
+            return;
+          }
+          const prod = normalizeProduct(change.doc.id, change.doc.data() || {});
+          if (prod.active !== false && prod.isFrozen !== true && prod.isDeleted !== true) {
+            prodMap.set(docId, prod);
+          } else {
+            prodMap.delete(docId);
+          }
+          touched = true;
+        });
+        if (touched) applyLiveProductsList(Array.from(prodMap.values()));
+      }, (err) => {
+        console.warn('Products live listener warning, fallback to fetch:', err);
+        productsListenerActive = false;
+        productsListenerReady = false;
+        fetchLiveProductsFromFirestore();
+      });
     }
 
     db.collection('settings').doc('visibility').onSnapshot(
@@ -952,9 +1084,11 @@
         state.settings.showStockCountToCustomers = nextVis.showStockCounts !== false;
         try { localStorage.setItem(VIS_CACHE_KEY, JSON.stringify(nextVis)); } catch (_) { }
 
-        const verChanged = nextVis.catalogVersion > 0 && lastLoadedCatalogVer > 0 && nextVis.catalogVersion > lastLoadedCatalogVer;
-        const verStaleAgainstTs = nextVis.catalogVersion > 0 && lastLoadedCacheTs > 0 && nextVis.catalogVersion > lastLoadedCacheTs;
-        if (verChanged || verStaleAgainstTs) {
+        // مقارنة بعدم التساوي مش بالأكبر، عشان ساعة جهاز اللوحة لو متأخرة
+        // ما تخليش الإشارة تبان قديمة. والمستمع اللحظي على المنتجات هو الأساس،
+        // فالجلب هنا احتياطي بس لو المستمع لسه ما جاهزش.
+        const verChanged = nextVis.catalogVersion > 0 && lastLoadedCatalogVer > 0 && nextVis.catalogVersion !== lastLoadedCatalogVer;
+        if (verChanged && !productsListenerReady) {
           const safeSince = new Date(Math.max(0, lastLoadedCacheTs - 5 * 60 * 1000)).toISOString();
           fetchIncrementalProductsFromFirestore(safeSince);
           return;
@@ -983,9 +1117,10 @@
       renderCategoryPills();
     }, () => { });
 
-    // 3) Products — كاش محلي في IndexedDB يعتمد على catalogVersion لتوفير 90%+ من قراءات Firebase
+    // 3) Products — الكاش المحلي للعرض السريع بس، وبعده مستمع لحظي على المنتجات
+    // نفسها يصحح أي قديم في ثواني مهما كان عمر الكاش، فالزبون ما يفضلش شايف
+    // سعر أو مخزون قديم لحد 24 ساعة.
     (async () => {
-      let servedFromFreshCache = false;
       try {
         if (typeof BayanIDB !== 'undefined' && typeof BayanIDB.getAllProducts === 'function') {
           const cachedItems = await BayanIDB.getAllProducts();
@@ -997,29 +1132,17 @@
               .map(p => normalizeProduct(String(p.firestoreId || p.id), p))
               .filter(p => p.active !== false && p.isFrozen !== true && p.isDeleted !== true);
             state.productsLoaded = true;
-            servedFromFreshCache = true;
             renderStorefront();
-
-            const visVer = Number(state.visibility.catalogVersion || 0);
-            const cacheStaleByAdmin = visVer > 0 && (visVer > lastLoadedCatalogVer && visVer > lastLoadedCacheTs);
-            if (cacheStaleByAdmin) {
-              const safeSince = new Date(Math.max(0, lastLoadedCacheTs - 5 * 60 * 1000)).toISOString();
-              fetchIncrementalProductsFromFirestore(safeSince);
-            } else if ((Date.now() - lastLoadedCacheTs) >= CACHE_TTL_MS) {
-              fetchLiveProductsFromFirestore();
-            }
           }
         }
       } catch (_) { }
 
-      if (!servedFromFreshCache) {
-        fetchLiveProductsFromFirestore();
-      }
+      startProductsLiveListener();
     })();
 
     // 4) Coupons (كاش محلي 15 دقيقة + حد أقصى 50 كوبون لتقليل قراءات Firestore)
     (() => {
-      const cacheKey = `bayan_store_coupons_v1_${shopId}`;
+      const cacheKey = `bayan_store_coupons_v1_${state.shopId}`;
       const TTL = 15 * 60 * 1000;
       const applyCoupons = (list) => {
         state.coupons = list;
@@ -1071,7 +1194,7 @@
 
     // 5) Testimonials (كاش محلي 15 دقيقة + حد أقصى 50 تقييم لتقليل قراءات Firestore)
     (() => {
-      const cacheKey = `bayan_store_testi_v1_${shopId}`;
+      const cacheKey = `bayan_store_testi_v1_${state.shopId}`;
       const TTL = 15 * 60 * 1000;
       try {
         const raw = localStorage.getItem(cacheKey);
@@ -1429,6 +1552,68 @@
     try { rec.start(); } catch (_) { setListening(false); }
   }
 
+  // 🎨 عائلات ألوان نظيفة للفلتر: أسماء الألوان في البيانات فيها صيغ كتير
+  // لنفس اللون (أسود/اسود/بلاك...) وقيم مش ألوان أصلاً، فالفلتر كان 80+ اختيار.
+  // بنجمع كل صيغة تحت عيلتها، واللي مش لون معروف ما يظهرش في الفلتر
+  // (المنتج نفسه يفضل ظاهر، واسم لونه الأصلي يفضل زي ما هو في التفاصيل).
+  const COLOR_FAMILIES = [
+    ['أسود', ['اسود', 'سوداء', 'بلاك', 'black']],
+    ['أوف وايت', ['اوف وايت', 'اوفوايت', 'off white', 'offwhite', 'كريمي', 'سكري']],
+    ['أبيض', ['ابيض', 'بيضاء', 'وايت', 'white']],
+    ['كافيه', ['كافيه', 'كافى', 'لاتيه', 'موكا', 'كابتشينو', 'cafe', 'coffee', 'mocha']],
+    ['جملي', ['جملي', 'كاميل', 'هافان', 'عسلي', 'camel', 'tan']],
+    ['بني', ['بني', 'بنى', 'شوكولاته', 'كاكاو', 'brown', 'chocolate']],
+    ['بيج', ['بيج', 'شامبين', 'رملي', 'beige', 'sand', 'nude']],
+    ['رمادي', ['رمادي', 'رصاصي', 'جراي', 'فيراني', 'gray', 'grey']],
+    ['فضي', ['فضي', 'سيلفر', 'silver']],
+    ['كحلي', ['كحلي', 'نيفي', 'navy']],
+    ['بترولي', ['بترولي', 'بترول', 'petrol', 'teal']],
+    ['سماوي', ['بيبي بلو', 'سماوي', 'لبني', 'sky', 'baby blue']],
+    ['تركوازي', ['تركواز', 'تيفاني', 'turquoise', 'cyan']],
+    ['جينز', ['جينز', 'دنيم', 'denim']],
+    ['أزرق', ['ازرق', 'بلو', 'blue']],
+    ['نبيتي', ['نبيتي', 'عنابي', 'بوردو', 'برجندي', 'burgundy', 'maroon', 'wine']],
+    ['أحمر', ['احمر', 'ريد', 'red']],
+    ['كشمير', ['كشمير', 'كشميري', 'روز', 'rose', 'mauve']],
+    ['فوشيا', ['فوشيا', 'ماجنتا', 'fuchsia', 'magenta']],
+    ['وردي', ['بينك', 'وردي', 'بمبي', 'زهري', 'pink']],
+    ['سيمون', ['سيمون', 'خوخي', 'سالمون', 'peach', 'salmon', 'coral']],
+    ['زيتي', ['زيتي', 'زيتوني', 'كاكي', 'olive', 'khaki']],
+    ['مينت', ['مينت', 'نعناعي', 'فسدقي', 'فستقي', 'mint', 'pistachio']],
+    ['أخضر', ['اخضر', 'زمردي', 'جرين', 'green', 'emerald']],
+    ['مسطردة', ['مسطرده', 'خردلي', 'مسترده', 'mustard']],
+    ['ذهبي', ['ذهبي', 'دهبي', 'جولد', 'gold']],
+    ['أصفر', ['اصفر', 'لموني', 'ليموني', 'yellow']],
+    ['برتقالي', ['برتقالي', 'اورانج', 'طوبي', 'نحاسي', 'orange', 'rust']],
+    ['لافندر', ['لافندر', 'ليلاك', 'lavender', 'lilac']],
+    ['موف', ['موف', 'بنفسجي', 'باذنجاني', 'purple', 'violet']]
+  ];
+  function normalizeColorKey(name) {
+    return String(name || '').trim().toLowerCase()
+      .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+      .replace(/[ً-ٰٟ]/g, '').replace(/\s+/g, ' ');
+  }
+  function canonicalColorFamily(name) {
+    const n = normalizeColorKey(name);
+    if (!n) return '';
+    for (const [family, keys] of COLOR_FAMILIES) {
+      if (keys.some(k => n === k || n.includes(k))) return family;
+    }
+    return '';
+  }
+
+  // اسم العرض: لو اسم المنتج كود بس (أرقام/حروف لاتيني من غير عربي)
+  // نعرض القسم + «موديل الكود» قدام الزبون، والاسم الأصلي يفضل في الطلب
+  function productDisplayName(prod) {
+    const name = String((prod && prod.name) || '').trim();
+    if (!name) return 'منتج';
+    const hasArabic = /[؀-ۿ]/.test(name);
+    if (hasArabic) return name;
+    const cat = String((prod && prod.category) || '').trim();
+    const genericCat = !cat || ['عام', 'general', 'أخرى', 'الكل', 'غير مصنف'].includes(cat.toLowerCase());
+    return genericCat ? `موديل ${name}` : `${cat} — موديل ${name}`;
+  }
+
   // 🎛️ فلترة بالمقاس واللون والسعر، شغالة مع الأقسام والبحث
   function productFilterValues() {
     const sizes = new Set();
@@ -1438,7 +1623,8 @@
       (Array.isArray(prod.sizes) ? prod.sizes : []).forEach(sz => { if (sz) sizes.add(String(sz).trim()); });
       (Array.isArray(prod.colors) ? prod.colors : []).forEach(c => {
         const name = typeof c === 'string' ? c : (c && c.name) || '';
-        if (name) colors.add(String(name).trim());
+        const family = canonicalColorFamily(name);
+        if (family) colors.add(family);
       });
       const price = Number(prod.price || 0);
       if (price > 0) {
@@ -1527,7 +1713,7 @@
     }
     if (f.color) {
       out = out.filter(prod => (Array.isArray(prod.colors) ? prod.colors : []).some(c =>
-        String(typeof c === 'string' ? c : (c && c.name) || '').trim() === f.color));
+        canonicalColorFamily(typeof c === 'string' ? c : (c && c.name) || '') === f.color));
     }
     const min = f.priceMin === '' || f.priceMin == null ? null : Number(f.priceMin);
     const max = f.priceMax === '' || f.priceMax == null ? null : Number(f.priceMax);
@@ -1560,6 +1746,17 @@
     const ic = document.getElementById('testi-img-count');
     if (tc) tc.textContent = texts.length;
     if (ic) ic.textContent = images.length;
+
+    // مفيش آراء خالص؟ القسم وروابطه يتخفوا بدل «آراء (0)» قدام الزبون
+    const hasTestimonials = texts.length + images.length > 0;
+    const section = document.getElementById('testimonials-section');
+    if (section) section.classList.toggle('hidden', !hasTestimonials);
+    document.querySelectorAll('[data-testimonials-link]').forEach(el => el.classList.toggle('hidden', !hasTestimonials));
+    const navGrid = document.getElementById('mobile-bottom-nav-grid');
+    if (navGrid) {
+      navGrid.classList.toggle('grid-cols-5', hasTestimonials);
+      navGrid.classList.toggle('grid-cols-4', !hasTestimonials);
+    }
 
     const list = state.activeTestimonialsTab === 'image' ? images : texts;
     if (!list.length) {
@@ -1602,6 +1799,16 @@
       localStorage.setItem('bayan_customer_profile_' + state.shopId, JSON.stringify(profile));
       if (typeof BayanIDB !== 'undefined') BayanIDB.setSetting('customer_profile', profile);
     } catch (_) { }
+  }
+
+  // نموذجا الطلب (السريع والسلة) يشاركوا بيانات العميل: اللي اتكتب في واحد
+  // يظهر في التاني بدل ما الزبون يكتبه مرتين ويتلخبط بينهم
+  function syncCustomerForms(fromPrefix, toPrefix) {
+    ['name', 'phone', 'alt-phone', 'address', 'gov', 'payment'].forEach(field => {
+      const from = document.getElementById(`${fromPrefix}-${field}`);
+      const to = document.getElementById(`${toPrefix}-${field}`);
+      if (from && to && from.value) to.value = from.value;
+    });
   }
 
   function autofillCustomerForm(prefix) {
@@ -1761,7 +1968,7 @@
           <button type="button" onclick="document.getElementById('bayan-categories-drawer').remove()" class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-black cursor-pointer">✕</button>
         </div>
         <div class="p-4 space-y-2.5 overflow-y-auto flex-1">
-          <button type="button" onclick="selectSmartCategory('الكل', 'الكل')" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 text-white text-xs font-black flex items-center justify-between cursor-pointer">
+          <button type="button" onclick="selectSmartCategory('الكل', 'الكل')" class="w-full py-2.5 px-4 rounded-xl text-white text-xs font-black flex items-center justify-between cursor-pointer shadow-md shadow-violet-300/50" style="background: linear-gradient(135deg, #7c3aed, #9333ea);">
             <span>🛍️ عرض جميع المنتجات</span>
             <span>${getStoreVisibleProducts().length} منتج</span>
           </button>
@@ -1987,7 +2194,7 @@
             </div>
 
             <h3 onclick="openProductDetail('${escapeHTML(prod.id)}')" class="text-xs sm:text-sm font-extrabold text-slate-900 line-clamp-2 leading-snug cursor-pointer hover:text-brand transition mb-1.5 min-h-[36px] sm:min-h-[40px]">
-              ${escapeHTML(prod.name)}
+              ${escapeHTML(productDisplayName(prod))}
             </h3>
 
             ${cardVariantsHtml}
@@ -2067,6 +2274,42 @@
   /* =========================================================================
    * 6. PRODUCT DETAIL MODAL & DIRECT COD ORDERING
    * ========================================================================= */
+  // صورة اللون: مطابقة بالاسم بالضبط، وبعدها بصيغة موحدة، وبعدها بعيلة اللون
+  // (مفتاح الصورة ممكن يكون «اسود» واللون المعروض «أسود» فالصورة ما كانتش بتتغير)
+  function resolveColorImage(prod, colorName) {
+    const map = (prod && prod.colorImages && typeof prod.colorImages === 'object') ? prod.colorImages : {};
+    if (!colorName) return '';
+    if (map[colorName]) return map[colorName];
+    const targetKey = normalizeColorKey(colorName).replace(/\s+/g, '');
+    const targetFamily = canonicalColorFamily(colorName);
+    let familyMatch = '';
+    for (const [key, url] of Object.entries(map)) {
+      if (!url) continue;
+      if (normalizeColorKey(key).replace(/\s+/g, '') === targetKey) return url;
+      if (targetFamily && !familyMatch && canonicalColorFamily(key) === targetFamily) familyMatch = url;
+    }
+    return familyMatch;
+  }
+
+  // رابط المنتج يبان في شريط العنوان عشان يتنسخ ويتشارك ويتفتح على نفس المنتج
+  function syncProductUrl(prodId) {
+    if (state._fromPopState) return;
+    try {
+      const url = new URL(window.location.href);
+      if (prodId) url.searchParams.set('prod', String(prodId));
+      else url.searchParams.delete('prod');
+      if (url.toString() !== window.location.href) {
+        window.history.pushState({ prodId: prodId || null }, '', url.toString());
+      }
+    } catch (_) { }
+  }
+
+  function copyCurrentProductLink() {
+    const prod = state.currentProduct;
+    if (!prod) return;
+    copyText(getProductShareUrl(prod), 'تم نسخ رابط المنتج');
+  }
+
   function openProductDetail(productId) {
     const prod = state.products.find(p => p.id === productId);
     if (!prod) return;
@@ -2087,11 +2330,12 @@
 
     // Populate Governorates & Auto-fill saved customer data
     populateGovSelect('qo-gov');
+    syncCustomerForms('cc', 'qo');
     autofillCustomerForm('qo');
 
-    document.getElementById('pd-topbar-title').textContent = prod.name;
+    document.getElementById('pd-topbar-title').textContent = productDisplayName(prod);
     document.getElementById('pd-category').textContent = prod.category;
-    document.getElementById('pd-title').textContent = prod.name;
+    document.getElementById('pd-title').textContent = productDisplayName(prod);
     document.getElementById('pd-price').textContent = formatEGP(getEffectivePrice(prod, state.pdSelectedColor, state.pdSelectedSize));
 
     const oldEl = document.getElementById('pd-old-price');
@@ -2114,8 +2358,11 @@
       ? `<i class="fa-solid fa-star"></i><span>${r.avg}</span><span class="text-slate-400 font-semibold">(${r.count} تقييم)</span>`
       : `<span class="text-slate-400 font-semibold text-xs">لا توجد تقييمات بعد</span>`;
 
-    const imgs = (prod.images && prod.images.length) ? prod.images : [''];
-    const colorLinkedImg = (state.pdSelectedColor && prod.colorImages && prod.colorImages[state.pdSelectedColor]) || '';
+    const baseImgs = (prod.images && prod.images.length) ? prod.images : [''];
+    // صور الألوان المربوطة تظهر في المصغرات كمان، من غير تكرار
+    const colorImgs = Object.values((prod.colorImages && typeof prod.colorImages === 'object') ? prod.colorImages : {}).filter(Boolean);
+    const imgs = [...new Set([...baseImgs, ...colorImgs])];
+    const colorLinkedImg = resolveColorImage(prod, state.pdSelectedColor);
     const mainImg = document.getElementById('pd-main-img');
     mainImg.src = colorLinkedImg || imgs[0];
     mainImg.onerror = () => handleImgError(mainImg, prod.name);
@@ -2124,8 +2371,8 @@
     mainImg.onclick = () => openProductImageLightbox(mainImg.src, prod.name);
 
     const thumbsWrap = document.getElementById('pd-thumbnails');
-    thumbsWrap.innerHTML = imgs.map((url, idx) => `
-      <button type="button" onclick="selectPdImage('${escapeHTML(url)}', this)" class="pd-thumb w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 shrink-0 transition ${idx === 0 ? 'border-brand' : 'border-slate-200 opacity-75 hover:opacity-100'}">
+    thumbsWrap.innerHTML = imgs.map((url) => `
+      <button type="button" data-thumb-url="${escapeHTML(url)}" onclick="selectPdImage('${escapeHTML(url)}', this)" class="pd-thumb w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 shrink-0 transition ${url === mainImg.src ? 'border-brand' : 'border-slate-200 opacity-75 hover:opacity-100'}">
         <img src="${escapeHTML(url)}" onerror="handleImgError(this, '${escapeHTML(prod.name)}')" class="w-full h-full object-cover" />
       </button>`).join('');
 
@@ -2143,6 +2390,7 @@
     modal.classList.remove('hidden');
     modal.scrollTop = 0;
     document.body.style.overflow = 'hidden';
+    syncProductUrl(prod.id);
     syncDynamicSeoMetadata(prod);
   }
 
@@ -2154,6 +2402,7 @@
     } catch (_) { }
     document.getElementById('product-detail-modal').classList.add('hidden');
     document.body.style.overflow = '';
+    if (!state._fromPopState) syncProductUrl(null);
     syncDynamicSeoMetadata(null);
   }
 
@@ -2362,12 +2611,19 @@
         if (firstAvail) state.pdSelectedSize = firstAvail;
         else if (visSizes.length) state.pdSelectedSize = visSizes[0];
       }
-      const linkedImg = (prod.colorImages && prod.colorImages[name]) || '';
+      const linkedImg = resolveColorImage(prod, name);
       const mainImg = document.getElementById('pd-main-img');
-      if (mainImg && linkedImg) {
-        mainImg.src = linkedImg;
+      if (mainImg) {
+        // لو اللون مالوش صورة مربوطة نرجع للصورة الأساسية بدل صورة اللون اللي قبله
+        mainImg.src = linkedImg || (prod.images && prod.images[0]) || '';
         mainImg.onerror = () => handleImgError(mainImg, prod.name);
         mainImg.onclick = () => openProductImageLightbox(mainImg.src, prod.name || '');
+        document.querySelectorAll('.pd-thumb').forEach(b => {
+          const active = b.dataset.thumbUrl === mainImg.src;
+          b.classList.toggle('border-brand', active);
+          b.classList.toggle('border-slate-200', !active);
+          b.classList.toggle('opacity-75', !active);
+        });
       }
       const priceEl = document.getElementById('pd-price');
       if (priceEl) {
@@ -2517,7 +2773,7 @@
                 <span class="text-xs sm:text-sm font-extrabold text-slate-900">${escapeHTML(t.title)}</span>
                 ${t.badge ? `<span class="px-2 py-0.5 rounded-md bg-brand text-white text-[10px] font-black">${escapeHTML(t.badge)}</span>` : ''}
               </div>
-              ${t.freeShip ? '<div class="text-[11px] font-bold text-emerald-600 mt-0.5"><i class="fa-solid fa-truck-fast ml-1"></i>شحن مجاني لجميع المحافظات</div>' : ''}
+              ${t.freeShip ? '<div class="text-[11px] font-bold text-emerald-600 mt-0.5"><i class="fa-solid fa-truck-fast ml-1"></i>شحن مجاني</div>' : ''}
             </div>
           </div>
           <div class="text-left shrink-0">
@@ -2534,16 +2790,24 @@
     recalcQuickOrderSummary();
   }
 
+  // قائمة الشحن للزبون: فقط المناطق/المحافظات والأحياء اللي صاحب المحل ضافها
+  // في لوحة التحكم، بأسمائها وأسعارها كما هي (مثال: القليوبية - بنها).
   function populateGovSelect(selectId) {
     const sel = document.getElementById(selectId);
     if (!sel) return;
     const currentVal = sel.value;
-    sel.innerHTML = state.shippingRates.map(r =>
+    // مفيش محافظة مختارة تلقائياً: الزبون يختار بنفسه عشان الشحن ما يتحسبش غلط
+    sel.innerHTML = '<option value="">اختر المحافظة / المنطقة</option>' + state.shippingRates.map(r =>
       `<option value="${escapeHTML(r.id)}">${escapeHTML(r.name)} (${r.fee} ج.م)</option>`
     ).join('');
-    if (currentVal && state.shippingRates.some(r => r.id === currentVal)) {
-      sel.value = currentVal;
-    }
+    sel.value = state.shippingRates.some(r => r.id === currentVal) ? currentVal : '';
+  }
+
+  // اختيار الشحن الحالي: منطقة من مناطق اللوحة، أو لسه ما اختارش
+  function resolveShippingChoice(govId) {
+    const gov = state.shippingRates.find(r => r.id === govId);
+    if (gov) return { ...gov, selected: true, shippingTbd: false };
+    return { id: '', name: '', fee: 0, selected: false, shippingTbd: false };
   }
 
   function getEffectivePrice(prod, color = '', size = '') {
@@ -2625,17 +2889,17 @@
     const totalDiscount = tierDiscount + couponDiscount;
     const afterDiscounts = Math.max(0, subtotal - totalDiscount);
     const govId = document.getElementById('qo-gov').value;
-    const gov = state.shippingRates.find(r => r.id === govId) || state.shippingRates[0] || { name: 'القاهرة', fee: 55 };
+    const gov = resolveShippingChoice(govId);
     const freeThreshold = Number(state.settings.freeShippingThreshold ?? 1500);
-    const isFreeShipping = tier.freeShip || (freeThreshold > 0 && afterDiscounts >= freeThreshold);
-    const shippingFee = isFreeShipping ? 0 : Number(gov.fee);
+    const isFreeShipping = gov.selected && !gov.shippingTbd && (tier.freeShip || (freeThreshold > 0 && afterDiscounts >= freeThreshold));
+    const shippingFee = isFreeShipping ? 0 : Number(gov.fee || 0);
     const isPrepaidMandatory = state.settings.prepaidShippingMode === 'mandatory' && shippingFee > 0;
     const prepaidShipping = isPrepaidMandatory ? shippingFee : 0;
     const codDueAmount = isPrepaidMandatory ? afterDiscounts : (afterDiscounts + shippingFee);
     const totalWithShipping = afterDiscounts + shippingFee;
     const total = codDueAmount;
 
-    return { qty: tier.qty, subtotal, tierDiscount, couponDiscount, totalDiscount, shippingFee, prepaidShipping, codDueAmount, totalWithShipping, isPrepaidMandatory, total, govName: gov.name, isFreeShipping };
+    return { qty: tier.qty, subtotal, tierDiscount, couponDiscount, totalDiscount, shippingFee, prepaidShipping, codDueAmount, totalWithShipping, isPrepaidMandatory, total, govName: gov.name, govSelected: gov.selected, shippingTbd: gov.shippingTbd, isFreeShipping };
   }
 
   function syncCustomPaymentMethodsUI() {
@@ -2688,16 +2952,21 @@
       cRow.classList.remove('flex');
     }
 
-    document.getElementById('qo-sum-shipping').innerHTML = calc.isFreeShipping
-      ? '<span class="text-emerald-600 font-black">مجاني 🎉</span>'
-      : (calc.isPrepaidMandatory
-        ? `<span class="text-amber-700 font-black">${formatEGP(calc.shippingFee)} (يُسدد مقدماً — مخصوم من الاستلام)</span>`
-        : formatEGP(calc.shippingFee));
+    document.getElementById('qo-sum-shipping').innerHTML = !calc.govSelected
+      ? '<span class="text-slate-500 font-black">اختر المحافظة / المنطقة لحساب الشحن</span>'
+      : calc.shippingTbd
+        ? '<span class="text-amber-700 font-black">يُؤكد عند التواصل</span>'
+        : calc.isFreeShipping
+          ? '<span class="text-emerald-600 font-black">مجاني 🎉</span>'
+          : (calc.isPrepaidMandatory
+            ? `<span class="text-amber-700 font-black">${formatEGP(calc.shippingFee)} (يُسدد مقدماً — مخصوم من الاستلام)</span>`
+            : formatEGP(calc.shippingFee));
 
     document.getElementById('qo-sum-total').textContent = calc.isPrepaidMandatory
       ? `${formatEGP(calc.codDueAmount)} (المطلوب عند الاستلام)`
       : formatEGP(calc.total);
     document.getElementById('pd-sticky-total').textContent = formatEGP(calc.total);
+    renderPaymentHint('qo-payment', 'qo-payment-hint');
   }
 
   function scrollToQuickForm() {
@@ -2801,8 +3070,13 @@
 
         // التحقق الصارم من الرصيد الحقيقي على السيرفر لحظة الطلب
         for (const { productId, prodItems, prodRef, snap } of reads) {
-          if (!snap.exists) continue;
+          if (!snap.exists) {
+            throw new Error('⚠️ عذراً، منتج في طلبك لم يعد متاحاً — حدّث الصفحة وحاول تاني');
+          }
           const d = snap.data() || {};
+          if (d.active === false || d.isFrozen === true || d.isDeleted === true) {
+            throw new Error(`⚠️ عذراً، «${d.name || 'منتج في طلبك'}» لم يعد متاحاً للطلب`);
+          }
           let liveStock = Math.max(0, Number(d.stock ?? d.stockQty ?? 0));
           const hasVariants = d.variantsStock && typeof d.variantsStock === 'object' && Object.keys(d.variantsStock).length > 0;
           const vCopy = hasVariants ? { ...d.variantsStock } : null;
@@ -2946,6 +3220,11 @@
     }
 
     const calc = getQuickOrderCalculation();
+    if (!calc.govSelected) {
+      showToast('اختر المحافظة / المنطقة الأول عشان نحسب الشحن صح', 'error');
+      document.getElementById('qo-gov').focus();
+      return;
+    }
     const minOrderAmt = Math.max(0, Number(state.settings.minOrderAmount || 0));
     if (minOrderAmt > 0 && (calc.subtotal - calc.totalDiscount) < minOrderAmt) {
       showToast(`⚠️ عذراً، الحد الأدنى لإتمام الطلب في المتجر هو ${formatEGP(minOrderAmt)} (يمكنك إضافة منتجات أخرى للسلة لإكمال المبلغ)`, 'error');
@@ -2980,6 +3259,7 @@
       subtotal: calc.subtotal,
       totalWithShipping: calc.totalWithShipping,
       isPrepaidShipping: calc.isPrepaidMandatory,
+      shippingTbd: Boolean(calc.shippingTbd),
       prepaidShipping: calc.prepaidShipping,
       codDueAmount: calc.codDueAmount,
       grandTotal: calc.total,
@@ -2990,7 +3270,7 @@
         code: prod.code || '',
         barcode: prod.barcode || '',
         name: prod.name,
-        image: (state.pdSelectedColor && prod.colorImages && prod.colorImages[state.pdSelectedColor]) || (prod.images && prod.images[0]) || '',
+        image: resolveColorImage(prod, state.pdSelectedColor) || (prod.images && prod.images[0]) || '',
         size: state.pdSelectedSize || '',
         color: state.pdSelectedColor || '',
         qty: calc.qty,
@@ -3181,7 +3461,7 @@
 
   async function getProductShareFile(prod) {
     try {
-      const src = (state.currentProduct && String(state.currentProduct.id) === String(prod.id) && state.pdSelectedColor && prod.colorImages && prod.colorImages[state.pdSelectedColor])
+      const src = (state.currentProduct && String(state.currentProduct.id) === String(prod.id) && resolveColorImage(prod, state.pdSelectedColor))
         || (Array.isArray(prod.images) && prod.images[0]) || '';
       if (!src) return null;
       const res = await fetch(src);
@@ -3284,7 +3564,7 @@
         code: prod.code || '',
         barcode: prod.barcode || '',
         name: prod.name,
-        image: (color && prod.colorImages && prod.colorImages[color]) || (prod.images && prod.images[0]) || '',
+        image: resolveColorImage(prod, color) || (prod.images && prod.images[0]) || '',
         color: color || '',
         size: size || '',
         qty: cappedQty,
@@ -3408,6 +3688,7 @@
     document.getElementById('cc-payment').value = 'الدفع عند الاستلام';
     renderPaymentHint('cc-payment', 'cc-payment-hint');
     populateGovSelect('cc-gov');
+    syncCustomerForms('qo', 'cc');
     autofillCustomerForm('cc');
     recalcCartCheckoutSummary();
     document.getElementById('cart-checkout-modal').classList.remove('hidden');
@@ -3457,15 +3738,15 @@
     }
     const afterDisc = Math.max(0, subtotal - couponDiscount);
     const govId = document.getElementById('cc-gov').value;
-    const gov = state.shippingRates.find(r => r.id === govId) || state.shippingRates[0] || { name: 'القاهرة', fee: 55 };
+    const gov = resolveShippingChoice(govId);
     const threshold = Number(state.settings.freeShippingThreshold ?? 1500);
-    const isFreeShipping = threshold > 0 && afterDisc >= threshold;
-    const shippingFee = isFreeShipping ? 0 : Number(gov.fee);
+    const isFreeShipping = gov.selected && !gov.shippingTbd && threshold > 0 && afterDisc >= threshold;
+    const shippingFee = isFreeShipping ? 0 : Number(gov.fee || 0);
     const isPrepaidMandatory = state.settings.prepaidShippingMode === 'mandatory' && shippingFee > 0;
     const prepaidShipping = isPrepaidMandatory ? shippingFee : 0;
     const codDueAmount = isPrepaidMandatory ? afterDisc : (afterDisc + shippingFee);
     const totalWithShipping = afterDisc + shippingFee;
-    return { subtotal, couponDiscount, shippingFee, prepaidShipping, codDueAmount, totalWithShipping, isPrepaidMandatory, total: codDueAmount, govName: gov.name, isFreeShipping };
+    return { subtotal, couponDiscount, shippingFee, prepaidShipping, codDueAmount, totalWithShipping, isPrepaidMandatory, total: codDueAmount, govName: gov.name, govSelected: gov.selected, shippingTbd: gov.shippingTbd, isFreeShipping };
   }
 
   function recalcCartCheckoutSummary() {
@@ -3480,14 +3761,19 @@
       cRow.classList.add('hidden');
       cRow.classList.remove('flex');
     }
-    document.getElementById('cc-sum-shipping').innerHTML = calc.isFreeShipping
-      ? '<span class="text-emerald-600 font-black">مجاني 🎉</span>'
-      : (calc.isPrepaidMandatory
-        ? `<span class="text-amber-700 font-black">${formatEGP(calc.shippingFee)} (يُسدد مقدماً — مخصوم من الاستلام)</span>`
-        : formatEGP(calc.shippingFee));
+    document.getElementById('cc-sum-shipping').innerHTML = !calc.govSelected
+      ? '<span class="text-slate-500 font-black">اختر المحافظة / المنطقة لحساب الشحن</span>'
+      : calc.shippingTbd
+        ? '<span class="text-amber-700 font-black">يُؤكد عند التواصل</span>'
+        : calc.isFreeShipping
+          ? '<span class="text-emerald-600 font-black">مجاني 🎉</span>'
+          : (calc.isPrepaidMandatory
+            ? `<span class="text-amber-700 font-black">${formatEGP(calc.shippingFee)} (يُسدد مقدماً — مخصوم من الاستلام)</span>`
+            : formatEGP(calc.shippingFee));
     document.getElementById('cc-sum-total').textContent = calc.isPrepaidMandatory
       ? `${formatEGP(calc.codDueAmount)} (المطلوب عند الاستلام)`
       : formatEGP(calc.total);
+    renderPaymentHint('cc-payment', 'cc-payment-hint');
   }
 
   async function submitCartCheckout(e) {
@@ -3510,6 +3796,12 @@
     if (!isValidEgyptPhone(phone1)) {
       showToast('يرجى إدخال رقم موبايل مصري صحيح (11 رقم يبدأ بـ 01)', 'error');
       document.getElementById('cc-phone').focus();
+      return;
+    }
+
+    if (!getCartCheckoutCalculation().govSelected) {
+      showToast('اختر المحافظة / المنطقة الأول عشان نحسب الشحن صح', 'error');
+      document.getElementById('cc-gov').focus();
       return;
     }
 
@@ -3553,6 +3845,7 @@
       subtotal: calc.subtotal,
       totalWithShipping: calc.totalWithShipping,
       isPrepaidShipping: calc.isPrepaidMandatory,
+      shippingTbd: Boolean(calc.shippingTbd),
       prepaidShipping: calc.prepaidShipping,
       codDueAmount: calc.codDueAmount,
       grandTotal: calc.total,
@@ -3951,6 +4244,21 @@
    * ========================================================================= */
   async function initStorefront() {
     state.shopId = typeof getActiveShopId === 'function' ? getActiveShopId() : 'SHOP_DEMO';
+    // زرار الرجوع يقفل المنتج المفتوح بدل ما يخرج من المتجر
+    window.addEventListener('popstate', () => {
+      const modal = document.getElementById('product-detail-modal');
+      const prodParam = new URLSearchParams(window.location.search || '').get('prod');
+      state._fromPopState = true;
+      try {
+        if (!prodParam && modal && !modal.classList.contains('hidden')) closeProductDetail();
+        else if (prodParam && state.productsLoaded) {
+          const target = state.products.find(p => String(p.id) === prodParam || String(p.pos_id) === prodParam || String(p.code) === prodParam);
+          if (target && (!state.currentProduct || String(state.currentProduct.id) !== String(target.id) || modal.classList.contains('hidden'))) {
+            openProductDetail(target.id);
+          }
+        }
+      } finally { state._fromPopState = false; }
+    });
     loadCustomerProfile();
     initSearchHistory();
     initVoiceSearch();
@@ -3977,7 +4285,7 @@
         productId: prod.id,
         code: prod.code || '',
         name: prod.name || 'منتج',
-        image: (state.pdSelectedColor && prod.colorImages && prod.colorImages[state.pdSelectedColor]) || (prod.images && prod.images[0]) || '',
+        image: resolveColorImage(prod, state.pdSelectedColor) || (prod.images && prod.images[0]) || '',
         color: state.pdSelectedColor || '',
         size: state.pdSelectedSize || '',
         qty: Math.max(1, Number(state.pdSelectedTier) || 1),
@@ -4058,6 +4366,7 @@
     submitProductReview,
     shareProduct,
     shareCurrentProduct,
+    copyCurrentProductLink,
     quickAddToCart,
     loadMoreProducts,
     openCategoriesDrawer,

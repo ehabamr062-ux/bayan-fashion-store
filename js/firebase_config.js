@@ -432,7 +432,7 @@ const BayanIDB = {
     },
 
     async saveAllProducts(productsArray) {
-        if (!Array.isArray(productsArray) || productsArray.length === 0) return;
+        if (!Array.isArray(productsArray)) return;
         try {
             const db = await this.open();
             if (!db) return;

@@ -10,7 +10,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="5.7.26" />
+  <meta name="app-version" content="5.7.27" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#059669" />
@@ -18,25 +18,25 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="المتجر" />
-  <link id="bayanPwaManifest" rel="manifest" href="manifest.json?v=5.7.26" />
+  <link id="bayanPwaManifest" rel="manifest" href="manifest.json?v=5.7.27" />
   <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta id="bayan-meta-desc" name="description"
-    content="تسوق أحدث الأزياء والأحذية والموديلات العصرية أونلاين مع شحن سريع لجميع محافظات مصر، معاينة قبل الاستلام، والدفع عند الاستلام." />
+    content="تسوق أحدث الأزياء والأحذية والموديلات العصرية أونلاين مع معاينة قبل الاستلام، والدفع عند الاستلام." />
   <meta name="keywords"
     content="متجر ملابس أونلاين, أحذية وكوتشيات, شنط, تسوق أونلاين مصر, الدفع عند الاستلام, أزياء عصرية" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_EG" />
   <meta id="bayan-og-title" property="og:title" content="المتجر الإلكتروني | تسوق أونلاين" />
   <meta id="bayan-og-desc" property="og:description"
-    content="تسوق أحدث الأزياء والموديلات العصرية أونلاين مع شحن سريع لجميع المحافظات ومعاينة قبل الاستلام." />
+    content="تسوق أحدث الأزياء والموديلات العصرية أونلاين مع معاينة قبل الاستلام." />
   <meta id="bayan-og-url" property="og:url" content="" />
   <meta id="bayan-og-image" property="og:image" content="icons/icon-512.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta id="bayan-tw-title" name="twitter:title" content="المتجر الإلكتروني | تسوق أونلاين" />
   <meta id="bayan-tw-desc" name="twitter:description"
-    content="تسوق أحدث الأزياء والموديلات العصرية أونلاين مع شحن سريع لجميع المحافظات ومعاينة قبل الاستلام." />
+    content="تسوق أحدث الأزياء والموديلات العصرية أونلاين مع معاينة قبل الاستلام." />
   <meta id="bayan-tw-image" name="twitter:image" content="icons/icon-512.png" />
   <link id="bayan-canonical" rel="canonical" href="" />
   <link rel="sitemap" type="application/xml" title="Sitemap" href="sitemap.xml" />
@@ -48,7 +48,7 @@
     "@type": "ClothingStore",
     "name": "المتجر الإلكتروني",
     "url": "https://ehabamr062-ux.github.io/bayan-fashion-store/",
-    "description": "تسوق أحدث الأزياء والموديلات العصرية أونلاين مع شحن سريع لجميع محافظات مصر ومعاينة قبل الاستلام.",
+    "description": "تسوق أحدث الأزياء والموديلات العصرية أونلاين مع معاينة قبل الاستلام.",
     "priceRange": "$$",
     "address": {
       "@type": "PostalAddress",
@@ -283,25 +283,35 @@
       scrollbar-width: none;
     }
 
-    /* شريط أخبار متحرك على طول */
+    /* شريط أخبار متحرك على طول: نسختان من النص وحلقة سلسة من غير قص أو فراغ */
     #announcement-bar.ticker-mode { overflow: hidden; }
     #announcement-bar.ticker-mode > div {
       display: block !important;
       max-width: none !important;
-      text-align: right;
+      direction: ltr;
+      text-align: left;
       white-space: nowrap;
     }
     #announcement-bar.ticker-mode > div > i { display: none !important; }
     #announcement-bar.ticker-mode #announcement-text {
-      display: inline-block;
+      display: inline-flex;
       white-space: nowrap;
-      padding-left: 100%;
       will-change: transform;
-      animation: bayan-news-ticker 14s linear infinite;
+      animation: bayan-news-ticker 18s linear infinite;
     }
+    #announcement-bar.ticker-mode #announcement-text .ticker-copy {
+      direction: rtl;
+      padding: 0 2.5rem;
+      white-space: nowrap;
+    }
+    #announcement-bar.ticker-mode:hover #announcement-text { animation-play-state: paused; }
     @keyframes bayan-news-ticker {
       from { transform: translateX(0); }
-      to { transform: translateX(-100%); }
+      to { transform: translateX(-25%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #announcement-bar.ticker-mode #announcement-text { animation: none; }
+      #announcement-bar.ticker-mode #announcement-text .ticker-copy:not(:first-child) { display: none; }
     }
   </style>
 </head>
@@ -342,7 +352,7 @@
       class="ticker-mode bg-emerald-600 text-white text-xs sm:text-sm py-2 px-4 text-center font-bold shadow-xs">
       <div class="max-w-7xl mx-auto flex items-center justify-center gap-2 flex-wrap">
         <i class="fa-solid fa-truck-fast text-amber-300"></i>
-        <span id="announcement-text">شحن سريع لجميع المحافظات • معاينة قبل الاستلام • الدفع عند الاستلام</span>
+        <span id="announcement-text"><span class="ticker-copy">معاينة قبل الاستلام • الدفع عند الاستلام</span><span class="ticker-copy">معاينة قبل الاستلام • الدفع عند الاستلام</span><span class="ticker-copy">معاينة قبل الاستلام • الدفع عند الاستلام</span><span class="ticker-copy">معاينة قبل الاستلام • الدفع عند الاستلام</span></span>
       </div>
     </div>
     <div id="coupon-banner" class="hidden bg-orange-500 text-white text-xs sm:text-sm py-2 px-4 text-center font-extrabold shadow-xs"></div>
@@ -368,8 +378,7 @@
             <div id="header-brand-name" class="text-base sm:text-xl font-black tracking-tight text-slate-950 truncate">
               المتجر</div>
             <div id="header-brand-tagline"
-              class="text-[10px] sm:text-[11px] font-semibold text-slate-500 truncate hidden sm:block">أزياء عصرية وشحن
-              لجميع المحافظات</div>
+              class="text-[10px] sm:text-[11px] font-semibold text-slate-500 truncate hidden sm:block">أزياء عصرية</div>
           </div>
         </button>
 
@@ -479,25 +488,25 @@
 
         <!-- Trust Highlights Card (Controlled from Admin) -->
         <div id="hero-trust-grid" class="lg:col-span-5 grid grid-cols-2 gap-3">
-          <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-4">
-            <i class="fa-solid fa-hand-holding-dollar text-2xl text-emerald-400 mb-2"></i>
-            <div id="trust-1-title" class="font-extrabold text-sm">الدفع عند الاستلام</div>
-            <div id="trust-1-desc" class="text-xs text-slate-300 mt-0.5">كاش أو فودافون كاش أو إنستا باي</div>
+          <div class="rounded-2xl p-4 border border-violet-300/25 shadow-lg shadow-black/20" style="background: linear-gradient(145deg, rgba(124,58,237,0.38), rgba(76,29,149,0.30));">
+            <i class="fa-solid fa-hand-holding-dollar text-2xl text-emerald-300 mb-2"></i>
+            <div id="trust-1-title" class="font-extrabold text-sm text-white">الدفع عند الاستلام</div>
+            <div id="trust-1-desc" class="text-xs font-semibold text-violet-100 mt-0.5 leading-relaxed">كاش أو فودافون كاش أو إنستا باي</div>
           </div>
-          <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-4">
-            <i class="fa-solid fa-eye text-2xl text-sky-400 mb-2"></i>
-            <div id="trust-2-title" class="font-extrabold text-sm">معاينة قبل الدفع</div>
-            <div id="trust-2-desc" class="text-xs text-slate-300 mt-0.5">افتح الشحنة وتأكد من الخامة والمقاس</div>
+          <div class="rounded-2xl p-4 border border-violet-300/25 shadow-lg shadow-black/20" style="background: linear-gradient(145deg, rgba(124,58,237,0.38), rgba(76,29,149,0.30));">
+            <i class="fa-solid fa-eye text-2xl text-sky-300 mb-2"></i>
+            <div id="trust-2-title" class="font-extrabold text-sm text-white">معاينة قبل الدفع</div>
+            <div id="trust-2-desc" class="text-xs font-semibold text-violet-100 mt-0.5 leading-relaxed">افتح الشحنة وتأكد من الخامة والمقاس</div>
           </div>
-          <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-4">
-            <i class="fa-solid fa-truck-fast text-2xl text-amber-400 mb-2"></i>
-            <div id="trust-3-title" class="font-extrabold text-sm">شحن سريع لمصر</div>
-            <div id="trust-3-desc" class="text-xs text-slate-300 mt-0.5">القاهرة 24-48 ساعة والمحافظات 2-4 أيام</div>
+          <div class="rounded-2xl p-4 border border-violet-300/25 shadow-lg shadow-black/20" style="background: linear-gradient(145deg, rgba(124,58,237,0.38), rgba(76,29,149,0.30));">
+            <i class="fa-solid fa-truck-fast text-2xl text-amber-300 mb-2"></i>
+            <div id="trust-3-title" class="font-extrabold text-sm text-white">شحن سريع</div>
+            <div id="trust-3-desc" class="text-xs font-semibold text-violet-100 mt-0.5 leading-relaxed">توصيل لحد باب البيت</div>
           </div>
-          <div class="bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl p-4">
-            <i class="fa-solid fa-rotate-left text-2xl text-rose-400 mb-2"></i>
-            <div id="trust-4-title" class="font-extrabold text-sm">استبدال 14 يوم</div>
-            <div id="trust-4-desc" class="text-xs text-slate-300 mt-0.5">تبديل مقاس سهل وسريع بدون تعقيد</div>
+          <div class="rounded-2xl p-4 border border-violet-300/25 shadow-lg shadow-black/20" style="background: linear-gradient(145deg, rgba(124,58,237,0.38), rgba(76,29,149,0.30));">
+            <i class="fa-solid fa-rotate-left text-2xl text-rose-300 mb-2"></i>
+            <div id="trust-4-title" class="font-extrabold text-sm text-white">استبدال واسترجاع</div>
+            <div id="trust-4-desc" class="text-xs font-semibold text-violet-100 mt-0.5 leading-relaxed">تبديل مقاس سهل وسريع</div>
           </div>
         </div>
       </div>
@@ -627,8 +636,7 @@
             <span id="footer-brand-name" class="text-xl font-black text-emerald-950">المتجر</span>
           </div>
           <p id="footer-brand-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            متجر إلكتروني متخصص في تقديم أفضل الخامات وأحدث الموديلات مع خدمة شحن سريعة لجميع المحافظات ومعاينة قبل
-            الاستلام.
+            متجر إلكتروني متخصص في تقديم أفضل الخامات وأحدث الموديلات مع معاينة قبل الاستلام.
           </p>
           <div id="footer-social-links" class="flex flex-wrap items-center gap-2 mt-4"></div>
         </div>
@@ -642,7 +650,7 @@
                   class="fa-solid fa-angle-left ml-1.5 text-emerald-600"></i>سلة المشتريات</button></li>
             <li><button onclick="openWishlistModal()" class="hover:text-emerald-700 transition"><i
                   class="fa-solid fa-angle-left ml-1.5 text-emerald-600"></i>المفضلة</button></li>
-            <li><button
+            <li data-testimonials-link><button
                 onclick="document.getElementById('testimonials-section')?.scrollIntoView({ behavior: 'smooth' })"
                 class="hover:text-emerald-700 transition"><i
                   class="fa-solid fa-angle-left ml-1.5 text-emerald-600"></i>آراء العملاء</button></li>
@@ -676,7 +684,7 @@
     <nav id="mobile-bottom-nav"
       class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
       style="padding-bottom: env(safe-area-inset-bottom, 0px);">
-      <div class="grid grid-cols-5 h-16">
+      <div id="mobile-bottom-nav-grid" class="grid grid-cols-5 h-16">
         <button type="button" onclick="resetStoreFilters(); window.scrollTo({ top: 0, behavior: 'smooth' });"
           class="flex flex-col items-center justify-center gap-1 text-slate-700 hover:text-brand active:text-brand transition">
           <i class="fa-solid fa-house text-base"></i>
@@ -696,7 +704,7 @@
           </div>
           <span class="text-[10px] font-extrabold">السلة</span>
         </button>
-        <button type="button"
+        <button type="button" data-testimonials-link
           onclick="document.getElementById('testimonials-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });"
           class="flex flex-col items-center justify-center gap-1 text-slate-700 hover:text-brand active:text-brand transition">
           <i class="fa-solid fa-star text-base"></i>
@@ -806,6 +814,10 @@
                   class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-1.5 transition">
                   <i class="fa-brands fa-facebook-f text-xs"></i> فيسبوك
                 </button>
+                <button type="button" onclick="copyCurrentProductLink()"
+                  class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs font-extrabold flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-link text-xs"></i> نسخ الرابط
+                </button>
               </div>
             </div>
 
@@ -881,7 +893,7 @@
                       class="w-full bg-white border border-slate-300 focus:border-slate-900 rounded-xl px-3.5 py-2.5 text-sm text-right outline-none" />
                   </div>
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">المحافظة *</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">المحافظة / المنطقة *</label>
                     <select id="qo-gov" required onchange="recalcQuickOrderSummary()"
                       class="w-full bg-white border border-slate-300 focus:border-slate-900 rounded-xl px-3 py-2.5 text-sm font-bold outline-none"></select>
                   </div>
@@ -1082,7 +1094,7 @@
               class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-right outline-none focus:border-slate-900" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">المحافظة *</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المحافظة / المنطقة *</label>
             <select id="cc-gov" required onchange="recalcCartCheckoutSummary()"
               class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold outline-none focus:border-slate-900"></select>
           </div>
@@ -1253,11 +1265,11 @@
   </div>
 
   <!-- Multi-Tenant Firebase Config & Storefront Engine -->
-  <script src="js/firebase_config.js?v=5.7.26"></script>
-  <script src="js/pwa_install.js?v=5.7.26"></script>
-  <script src="js/abandoned_cart_tracker.js?v=5.7.26"></script>
-  <script src="js/storefront.js?v=5.7.26"></script>
-  <script src="js/storefront_drawer.js?v=5.7.26"></script>
+  <script src="js/firebase_config.js?v=5.7.27"></script>
+  <script src="js/pwa_install.js?v=5.7.27"></script>
+  <script src="js/abandoned_cart_tracker.js?v=5.7.27"></script>
+  <script src="js/storefront.js?v=5.7.27"></script>
+  <script src="js/storefront_drawer.js?v=5.7.27"></script>
 </body>
 
 </html>
