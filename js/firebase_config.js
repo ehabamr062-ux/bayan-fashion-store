@@ -72,7 +72,7 @@ function getActiveShopId() {
     return shopId;
 }
 
-const TENANT_SCOPED_COLLECTIONS = new Set(['products', 'orders', 'coupons', 'settings', 'testimonials']);
+const TENANT_SCOPED_COLLECTIONS = new Set(['products', 'orders', 'customers', 'coupons', 'settings', 'testimonials']);
 let rawBayanDb = null;
 let bayanDb = null;
 let isFirebaseInitialized = false;

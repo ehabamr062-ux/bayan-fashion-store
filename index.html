@@ -10,7 +10,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="5.7.27" />
+  <meta name="app-version" content="5.7.28" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#059669" />
@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="المتجر" />
-  <link id="bayanPwaManifest" rel="manifest" href="manifest.json?v=5.7.27" />
+  <link id="bayanPwaManifest" rel="manifest" href="manifest.json?v=5.7.28" />
   <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -522,7 +522,7 @@
         </div>
         <div class="grid grid-cols-2 gap-2">
           <select id="category-select" onchange="filterByCategory(this.value)" aria-label="اختيار القسم"
-            class="min-w-0 bg-slate-900 text-white border border-slate-900 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-extrabold outline-none">
+            class="min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs sm:text-sm font-bold text-slate-700 outline-none focus:border-orange-400">
             <option value="الكل">الكل</option>
           </select>
           <select id="sort-select" onchange="handleSort(this.value)" aria-label="ترتيب المنتجات"
@@ -1169,7 +1169,7 @@
         <i class="fa-solid fa-circle-check"></i>
       </div>
       <h3 class="text-xl font-black text-slate-950">تم استلام طلبك بنجاح!</h3>
-      <p class="text-xs sm:text-sm text-slate-500 mt-1">سنتواصل معك قريباً لتأكيد الشحنة قبل إرسالها</p>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1">سنتواصل معك قريباً لتأكيد الشحنة قبل إرسالها، وطلبك اتحفظ تلقائياً في «طلباتي» على السيرفر</p>
 
       <div class="my-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-right text-xs sm:text-sm">
         <div class="flex justify-between items-center">
@@ -1219,7 +1219,7 @@
       <div class="sticky top-0 z-10 px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
         <h3 class="font-black text-slate-950 flex items-center gap-2">
           <i class="fa-solid fa-magnifying-glass-location text-brand"></i>
-          <span>تتبع حالة طلبك</span>
+          <span>طلباتي</span>
         </h3>
         <button onclick="closeTrackOrderModal()"
           class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center">
@@ -1227,6 +1227,11 @@
         </button>
       </div>
       <div class="p-5 space-y-4">
+        <div id="my-orders-profile" class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm"></div>
+        <div id="my-orders-area" class="space-y-3"></div>
+        <details id="track-fallback-details" class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <summary class="cursor-pointer text-sm font-extrabold text-slate-800">طلب مش ظاهر؟ ابحث بكود التتبع ورقم الموبايل</summary>
+          <p class="text-[11px] text-slate-500 font-bold mt-2 mb-3">البحث ده احتياطي لو غيّرت الجهاز أو مسحت بيانات المتصفح. أي طلب تلاقيه هيتحفظ هنا على الجهاز ده بعد كده.</p>
         <form onsubmit="searchTrackOrder(event)" class="space-y-2">
           <input id="track-query-input" type="text" required placeholder="رقم الطلب أو كود التتبع السري (TRK-...)"
             class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-slate-900" />
@@ -1236,10 +1241,8 @@
             <button type="submit" class="btn-brand px-5 py-2.5 rounded-xl font-extrabold text-sm shrink-0">بحث</button>
           </div>
         </form>
-        <div id="track-results-area" class="max-h-[60vh] overflow-y-auto space-y-3">
-          <div class="text-center py-6 text-xs text-slate-400">أدخل كود التتبع السري أو رقم الطلب، مع رقم الموبايل المسجل، لعرض حالة شحنتك لحظياً
-          </div>
-        </div>
+        <div id="track-results-area" class="space-y-3 mt-3"></div>
+        </details>
       </div>
     </div>
   </div>
@@ -1265,11 +1268,11 @@
   </div>
 
   <!-- Multi-Tenant Firebase Config & Storefront Engine -->
-  <script src="js/firebase_config.js?v=5.7.27"></script>
-  <script src="js/pwa_install.js?v=5.7.27"></script>
-  <script src="js/abandoned_cart_tracker.js?v=5.7.27"></script>
-  <script src="js/storefront.js?v=5.7.27"></script>
-  <script src="js/storefront_drawer.js?v=5.7.27"></script>
+  <script src="js/firebase_config.js?v=5.7.28"></script>
+  <script src="js/pwa_install.js?v=5.7.28"></script>
+  <script src="js/abandoned_cart_tracker.js?v=5.7.28"></script>
+  <script src="js/storefront.js?v=5.7.28"></script>
+  <script src="js/storefront_drawer.js?v=5.7.28"></script>
 </body>
 
 </html>

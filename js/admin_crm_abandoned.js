@@ -16,6 +16,9 @@
     let activeOrdersSubView = 'orders'; // orders | abandoned
     let activeCrmChip = 'all'; // all | vip | repeat | new | risk | abandoned
     let crmAggregatedCustomers = [];
+    let serverCustomersList = [];
+    let serverCustomersUnsub = null;
+    let customerBackfillRunning = false;
     let currentWaAbandonedItem = null;
     let currentWaCrmCustomer = null;
 
@@ -83,6 +86,18 @@
                 const raw = window.getRawBayanDb();
                 const sid = typeof window.getActiveShopId === 'function' ? window.getActiveShopId() : 'SHOP_DEMO';
                 if (raw) return raw.collection('shops').doc(sid).collection('meta');
+            }
+        } catch (_) { }
+        return null;
+    }
+
+    function getCustomersColSafe() {
+        try {
+            if (typeof window.getShopCollection === 'function') return window.getShopCollection('customers');
+            if (typeof window.getRawBayanDb === 'function') {
+                const raw = window.getRawBayanDb();
+                const sid = typeof window.getActiveShopId === 'function' ? window.getActiveShopId() : 'SHOP_DEMO';
+                if (raw) return raw.collection('shops').doc(sid).collection('customers');
             }
         } catch (_) { }
         return null;
@@ -230,7 +245,7 @@
             <div style="background:linear-gradient(135deg,#065f46 0%,#059669 60%,#047857 100%); border-radius:20px; padding:20px 22px; color:#ffffff; margin-bottom:18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; box-shadow:0 10px 25px rgba(5,150,105,0.2);">
                 <div>
                     <h2 style="font-size:1.35rem; font-weight:950; margin:0 0 4px 0;">👥 عملاء المتجر وعلاقات العملاء (Customer CRM)</h2>
-                    <p style="margin:0; font-size:0.88rem; opacity:0.92; font-weight:700;">تجميع تلقائي لجميع العملاء حسب رقم الموبايل — حساب الإنفاق، الطلبات الناجحة مقابل الملغاة، وتصنيف عملاء VIP لإرسال العروض بنقرة.</p>
+                    <p style="margin:0; font-size:0.88rem; opacity:0.92; font-weight:700;">كل عميل له سجل محفوظ على السيرفر تحت المحل: بياناته وطلباته وإجمالياته، حتى لو مسح بيانات جهازه — مع حساب الإنفاق والطلبات الناجحة مقابل الملغاة وتصنيف VIP.</p>
                 </div>
                 <button type="button" onclick="BayanCRM.exportCustomersCSV()"
                     style="background:#ffffff; color:#065f46; border:none; border-radius:12px; padding:10px 16px; font-weight:900; font-size:0.86rem; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(0,0,0,0.12);">
@@ -281,7 +296,7 @@
                 <div class="filters-top-row">
                     <div class="search-box" style="flex:1.5; min-width:250px;">
                         <span>🔍</span>
-                        <input type="text" id="crmSearchInput" placeholder="ابحث باسم العميل، رقم الموبايل، أو المحافظة..." oninput="BayanCRM.renderCustomers()">
+                        <input type="text" id="crmSearchInput" placeholder="ابحث باسم العميل، رقم الموبايل، المحافظة أو العنوان..." oninput="BayanCRM.renderCustomers()">
                     </div>
                     <select id="crmSortSelect" class="filter-select" onchange="BayanCRM.renderCustomers()">
                         <option value="spend_desc">💎 الأعلى إنفاقاً</option>
@@ -859,6 +874,82 @@
     // =========================================================================
     // 3. منطق تبويب «عملاء المتجر» (Customer CRM Engine)
     // =========================================================================
+    // سجلات العملاء الأصلية على السيرفر: shops/{shopId}/customers
+    function listenToServerCustomersLive() {
+        const col = getCustomersColSafe();
+        if (!col || serverCustomersUnsub) return;
+        serverCustomersUnsub = col.onSnapshot(snapshot => {
+            serverCustomersList = snapshot.docs.map(d => ({ docId: d.id, ...(d.data() || {}) }));
+            buildAggregatedCustomers();
+            backfillMissingCustomerRecords();
+            if (document.getElementById('tabPanelCustomers')?.classList.contains('active')) renderCustomers();
+        }, err => console.warn('server customers listener', err));
+    }
+
+    // الطلبات القديمة اللي اتعملت قبل سجل العميل: اللوحة المسجلة تبني لها
+    // سجل سيرفر من الطلبات نفسها، من غير ما تنقص إجمالي موجود أصلاً.
+    async function backfillMissingCustomerRecords() {
+        if (customerBackfillRunning) return;
+        const col = getCustomersColSafe();
+        const orders = getOrdersArray();
+        if (!col || !orders.length) return;
+        customerBackfillRunning = true;
+        try {
+            const byPhone = new Map();
+            for (const o of orders) {
+                const phoneKey = normalizePhoneKey(o && o.phone1);
+                if (!phoneKey) continue;
+                if (!byPhone.has(phoneKey)) byPhone.set(phoneKey, []);
+                byPhone.get(phoneKey).push(o);
+            }
+            for (const [phoneKey, custOrders] of byPhone.entries()) {
+                const existing = serverCustomersList.find(c => normalizePhoneKey(c.phone1 || c.phoneKey) === phoneKey);
+                const refsMap = new Map();
+                (existing && Array.isArray(existing.orderRefs) ? existing.orderRefs : []).forEach(r => refsMap.set(String(r.orderId || r.trackingCode), r));
+                let changed = !existing;
+                for (const o of custOrders) {
+                    const key = String(o.id || o.trackingCode || '');
+                    if (key && !refsMap.has(key)) {
+                        refsMap.set(key, {
+                            orderId: String(o.id || ''), orderNumber: o.orderNumber || o.id || '',
+                            trackingCode: o.trackingCode || '', date: o.date || o.createdAt || '',
+                            grandTotal: Number(o.grandTotal) || 0, status: o.status || 'new'
+                        });
+                        changed = true;
+                    }
+                }
+                if (!changed) continue;
+                const sorted = [...custOrders].sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+                const latest = sorted[0] || {};
+                const refs = Array.from(refsMap.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 200);
+                const refsTotal = refs.reduce((sum, r) => sum + (Number(r.grandTotal) || 0), 0);
+                const docId = (existing && existing.docId) || (/^[a-f0-9]{64}$/.test(String(latest.customerId || '')) ? latest.customerId : 'phone_' + phoneKey);
+                await col.doc(docId).set({
+                    customerId: docId,
+                    name: latest.customerName || (existing && existing.name) || '',
+                    phone1: latest.phone1 || (existing && existing.phone1) || '',
+                    phoneKey,
+                    phone2: latest.phone2 || (existing && existing.phone2) || '',
+                    address: latest.address || (existing && existing.address) || '',
+                    city: latest.city || (existing && existing.city) || '',
+                    paymentMethod: latest.paymentMethod || (existing && existing.paymentMethod) || '',
+                    firstOrderAt: (existing && existing.firstOrderAt) || (sorted[sorted.length - 1] || {}).date || (sorted[sorted.length - 1] || {}).createdAt || '',
+                    lastOrderAt: latest.date || latest.createdAt || (existing && existing.lastOrderAt) || '',
+                    lastOrderId: String(latest.id || (existing && existing.lastOrderId) || ''),
+                    lastTrackingCode: latest.trackingCode || (existing && existing.lastTrackingCode) || '',
+                    ordersCount: Math.max(Number(existing && existing.ordersCount) || 0, refs.length),
+                    totalSpend: Math.max(Number(existing && existing.totalSpend) || 0, refsTotal),
+                    orderRefs: refs,
+                    updatedAt: new Date().toISOString()
+                }, { merge: true });
+            }
+        } catch (err) {
+            console.warn('customer records backfill', err);
+        } finally {
+            customerBackfillRunning = false;
+        }
+    }
+
     function buildAggregatedCustomers() {
         const orders = getOrdersArray();
         const activeAbandonedPhones = new Set(
@@ -869,6 +960,29 @@
         );
 
         const map = new Map();
+        // ابدأ بسجل العميل المحفوظ على السيرفر، وبعدين كمّل من الطلبات المحملة.
+        for (const c of serverCustomersList) {
+            const phoneKey = normalizePhoneKey(c.phone1 || c.phoneKey);
+            const key = phoneKey || ('server_' + c.docId);
+            map.set(key, {
+                key, phoneKey,
+                customerId: c.customerId || c.docId || '',
+                phone1: String(c.phone1 || '').trim(),
+                phone2: String(c.phone2 || '').trim(),
+                name: String(c.name || 'عميل').trim(),
+                city: String(c.city || '').trim(),
+                address: String(c.address || '').trim(),
+                paymentMethod: String(c.paymentMethod || '').trim(),
+                totalOrders: 0, deliveredOrders: 0, activeOrders: 0, cancelledOrders: 0,
+                deliveredSpend: 0, totalSpend: 0,
+                serverOrdersCount: Number(c.ordersCount) || 0,
+                serverTotalSpend: Number(c.totalSpend) || 0,
+                orderRefs: Array.isArray(c.orderRefs) ? c.orderRefs : [],
+                lastOrderTs: new Date(c.lastOrderAt || 0).getTime() || 0,
+                lastOrderDate: c.lastOrderAt || '',
+                productCounts: new Map(), orders: []
+            });
+        }
         for (const o of orders) {
             if (!o) continue;
             const phoneKey = normalizePhoneKey(o.phone1);
@@ -885,6 +999,8 @@
                     name: String(o.customerName || 'عميل').trim(),
                     city: String(o.city || '').trim(),
                     address: String(o.address || '').trim(),
+                    paymentMethod: String(o.paymentMethod || '').trim(),
+                    serverOrdersCount: 0, serverTotalSpend: 0, orderRefs: [],
                     totalOrders: 0,
                     deliveredOrders: 0,
                     activeOrders: 0,
@@ -908,6 +1024,7 @@
                 if (o.phone2) rec.phone2 = String(o.phone2).trim();
                 if (o.city) rec.city = String(o.city).trim();
                 if (o.address) rec.address = String(o.address).trim();
+                if (o.paymentMethod) rec.paymentMethod = String(o.paymentMethod).trim();
             }
 
             const grand = Math.max(0, Number(o.grandTotal) || 0);
@@ -928,6 +1045,26 @@
                 if (nm) rec.productCounts.set(nm, (rec.productCounts.get(nm) || 0) + (Number(it.qty) || 1));
             });
             rec.orders.push(o);
+        }
+
+        // طلبات في سجل السيرفر أقدم من اللي اللوحة محملاه تظهر برضه تحت العميل.
+        for (const rec of map.values()) {
+            const loadedIds = new Set(rec.orders.map(o => String(o.id || '')));
+            for (const ref of (rec.orderRefs || [])) {
+                if (!ref.orderId || loadedIds.has(String(ref.orderId))) continue;
+                const synthetic = {
+                    id: ref.orderId, orderNumber: ref.orderNumber || ref.orderId,
+                    trackingCode: ref.trackingCode || '', date: ref.date || '', createdAt: ref.date || '',
+                    grandTotal: Number(ref.grandTotal) || 0, status: ref.status || 'new', items: []
+                };
+                rec.orders.push(synthetic);
+                rec.totalOrders++;
+                if (synthetic.status === 'cancelled') rec.cancelledOrders++;
+                else if (synthetic.status === 'delivered') { rec.deliveredOrders++; rec.deliveredSpend += synthetic.grandTotal; rec.totalSpend += synthetic.grandTotal; }
+                else { rec.activeOrders++; rec.totalSpend += synthetic.grandTotal; }
+            }
+            rec.totalOrders = Math.max(rec.totalOrders, rec.serverOrdersCount || 0);
+            rec.totalSpend = Math.max(rec.totalSpend, rec.serverTotalSpend || 0);
         }
 
         const list = [];
@@ -1014,6 +1151,8 @@
                 || String(c.phone1 || '').includes(q)
                 || String(c.city || '').toLowerCase().includes(q)
                 || String(c.address || '').toLowerCase().includes(q)
+                || String(c.phone2 || '').includes(q)
+                || String(c.paymentMethod || '').toLowerCase().includes(q)
             );
         }
 
@@ -1077,6 +1216,9 @@
                     <div style="font-size:0.78rem; color:#475569; line-height:1.55;">
                         <div>🕒 <b>آخر طلب:</b> ${formatRelativeAr(c.lastOrderDate)} (محصّل فعلياً: <b style="color:#059669;">${Math.round(c.deliveredSpend).toLocaleString('ar-EG')} ج.م</b>)</div>
                         ${c.topProducts.length ? `<div style="margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🛍️ <b>الأكثر طلباً:</b> ${esc(c.topProducts.join(' • '))}</div>` : ''}
+                        ${c.phone2 ? `<div style="margin-top:3px;">📞 <b>رقم بديل:</b> <span dir="ltr">${esc(c.phone2)}</span></div>` : ''}
+                        ${c.address ? `<div style="margin-top:3px;">🏠 <b>العنوان:</b> ${esc(c.address)}</div>` : ''}
+                        ${c.paymentMethod ? `<div style="margin-top:3px;">💳 <b>الدفع:</b> ${esc(c.paymentMethod)}</div>` : ''}
                     </div>
 
                     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:8px; border-top:1px dashed #e2e8f0;">
@@ -1172,12 +1314,12 @@
         if (!cust) return;
 
         document.getElementById('crmHistoryTitle').textContent = `📋 سجل طلبات: ${cust.name}`;
-        document.getElementById('crmHistorySub').textContent = `${cust.phone1} • إجمالي ${cust.totalOrders} طلبات (${cust.successfulOrders} ناجح / ${cust.cancelledOrders} ملغي)`;
+        document.getElementById('crmHistorySub').textContent = `${cust.phone1}${cust.phone2 ? ' • بديل: ' + cust.phone2 : ''}${cust.city ? ' • ' + cust.city : ''}${cust.address ? ' • ' + cust.address : ''}${cust.paymentMethod ? ' • الدفع: ' + cust.paymentMethod : ''} • إجمالي ${cust.totalOrders} طلبات (${cust.successfulOrders} ناجح / ${cust.cancelledOrders} ملغي) • إنفاق ${Math.round(cust.totalSpend).toLocaleString('ar-EG')} ج.م`;
 
         const body = document.getElementById('crmHistoryBody');
         body.innerHTML = cust.orders.map(o => {
             const dStr = o.date || o.createdAt ? new Date(o.date || o.createdAt).toLocaleString('ar-EG') : '';
-            const itemsLine = (o.items || []).map(i => `${i.name} (${i.size || 'حر'}/${i.color || 'أساسي'}) × ${i.qty || 1}`).join(' + ');
+            const itemsLine = (o.items || []).map(i => `${i.name} (${i.size || 'حر'}/${i.color || 'أساسي'}) × ${i.qty || 1}`).join(' + ') || (o.trackingCode ? `كود التتبع: ${o.trackingCode}` : '');
             const isCan = o.status === 'cancelled';
             return `
                 <div style="border:1.5px solid #e2e8f0; border-right:4px solid ${isCan ? '#dc2626' : '#059669'}; border-radius:12px; padding:12px; background:#f8fafc;">
@@ -1251,11 +1393,13 @@
         ensureCustomersTabPanel();
         hookTabSwitcher();
         listenToAbandonedCartsLive();
+        listenToServerCustomersLive();
         buildAggregatedCustomers();
 
         window.addEventListener('bayan:orders-updated', () => {
             updateAbandonedBadgesAndStats();
             buildAggregatedCustomers();
+            backfillMissingCustomerRecords();
             if (document.getElementById('tabPanelCustomers')?.classList.contains('active')) {
                 renderCustomers();
             }

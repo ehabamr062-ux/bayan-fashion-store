@@ -21,6 +21,26 @@ service cloud.firestore {
         && request.resource.data.cancelRequestStatus == 'pending';
     }
 
+    function validCustomerId(id) {
+      return id.matches('[a-f0-9]{64}');
+    }
+
+    function validCustomerRecord() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.phone1 is string
+        && request.resource.data.phone1.size() >= 8
+        && request.resource.data.phone1.size() <= 20
+        && request.resource.data.ordersCount is number
+        && request.resource.data.ordersCount >= 1
+        && request.resource.data.ordersCount <= 100000
+        && request.resource.data.totalSpend is number
+        && request.resource.data.totalSpend >= 0
+        && request.resource.data.orderRefs is list
+        && request.resource.data.orderRefs.size() >= 1
+        && request.resource.data.orderRefs.size() <= 200;
+    }
+
     function validNewOrder() {
       return request.resource.data.customerName is string
         && request.resource.data.customerName.size() >= 2
@@ -38,6 +58,7 @@ service cloud.firestore {
           || (request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0))
         && request.resource.data.get('status', 'new') in ['new', 'pending']
         && !('posInvoiceNo' in request.resource.data)
+        && (!('customerId' in request.resource.data) || validCustomerId(request.resource.data.customerId))
         && request.resource.data.items is list
         && request.resource.data.items.size() >= 1
         && request.resource.data.items.size() <= 50;
@@ -49,6 +70,7 @@ service cloud.firestore {
         && request.resource.data.get('status', 'new') in ['new', 'pending']
         && request.resource.data.phoneHash is string
         && request.resource.data.phoneHash.size() == 64
+        && (!('customerId' in request.resource.data) || request.resource.data.customerId == '' || validCustomerId(request.resource.data.customerId))
         && request.resource.data.items is list
         && request.resource.data.items.size() <= 50;
     }
@@ -106,6 +128,25 @@ service cloud.firestore {
             && request.resource.data.reviews.size() >= 1
             && request.resource.data.reviews.size() <= 1000
             && request.resource.data.reviews[0].get('status', '') == 'pending'
+          );
+        allow delete: if signedIn();
+      }
+
+      // سجل العميل على السيرفر: اللوحة المسجلة تشوف الكل، والزائر يوصل
+      // لسجله بس بمعرّف سري 64 حرف ما يتخمنش، ومفيش قائمة للزوار.
+      match /customers/{customerId} {
+        allow get: if signedIn() || validCustomerId(customerId);
+        allow list: if signedIn();
+        allow create: if signedIn()
+          || (validCustomerId(customerId) && validCustomerRecord());
+        allow update: if signedIn()
+          || (
+            validCustomerId(customerId)
+            && validCustomerRecord()
+            && request.resource.data.phoneKey == resource.data.phoneKey
+            && request.resource.data.ordersCount >= resource.data.get('ordersCount', 0)
+            && request.resource.data.totalSpend >= resource.data.get('totalSpend', 0)
+            && request.resource.data.orderRefs.size() >= resource.data.get('orderRefs', []).size()
           );
         allow delete: if signedIn();
       }

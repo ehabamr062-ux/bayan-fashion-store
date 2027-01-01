@@ -1794,6 +1794,11 @@
   }
 
   function saveCustomerProfile(profile) {
+    const prev = state.customerProfile || {};
+    // هوية العميل على السيرفر ما تضيعش لما النموذج يحفظ الاسم والرقم بس.
+    if (profile && prev.customerId && normalizePhoneDigits(profile.phone1) === normalizePhoneDigits(prev.phone1)) {
+      profile = { ...profile, customerId: prev.customerId, customerSecret: prev.customerSecret || profile.customerSecret || '' };
+    }
     state.customerProfile = profile;
     try {
       localStorage.setItem('bayan_customer_profile_' + state.shopId, JSON.stringify(profile));
@@ -1821,6 +1826,77 @@
     setVal(`${prefix}-address`, p.address);
     const govEl = document.getElementById(`${prefix}-gov`);
     if (govEl && p.govId && state.shippingRates.some(r => r.id === p.govId)) govEl.value = p.govId;
+    else if (govEl && p.city) {
+      const rate = state.shippingRates.find(r => String(r.name || '').trim() === String(p.city).trim());
+      if (rate) govEl.value = rate.id;
+    }
+    const payEl = document.getElementById(`${prefix}-payment`);
+    if (payEl && p.paymentMethod && Array.from(payEl.options || []).some(o => o.value === p.paymentMethod)) payEl.value = p.paymentMethod;
+  }
+
+
+  // «طلباتي»: الأصل على السيرفر تحت سجل العميل، والجهاز نسخة سريعة بس بكود التتبع السري ورقمه،
+  // فيفتح القسم يلاقي طلباته جاهزة ومحدثة لحظياً من غير نسخ كود أو بحث.
+  // البحث بالرقم لوحده ما بيفتحش طلبات حد: لازم الكود السري المحفوظ هنا.
+  function myOrdersStorageKey() { return 'bayan_my_orders_' + state.shopId; }
+  function loadMyOrders() {
+    try {
+      const list = JSON.parse(localStorage.getItem(myOrdersStorageKey()) || '[]');
+      return Array.isArray(list) ? list.filter(o => o && (o.trackingCode || o.id)) : [];
+    } catch (_) { return []; }
+  }
+  function saveMyOrders(list) {
+    try { localStorage.setItem(myOrdersStorageKey(), JSON.stringify((list || []).slice(0, 50))); } catch (_) { }
+  }
+  function myOrderSnapshot(order, phoneOverride) {
+    return {
+      id: String(order.id || order.orderId || ''),
+      orderNumber: order.orderNumber || order.id || order.orderId || '',
+      trackingCode: order.trackingCode || order._trackingDocId || '',
+      phone1: phoneOverride || order.phone1 || (state.customerProfile && state.customerProfile.phone1) || '',
+      customerId: order.customerId || '',
+      customerName: order.customerName || '', city: order.city || '',
+      status: order.status || 'new', cancelRequestStatus: order.cancelRequestStatus || '',
+      date: order.date || order.createdAt || '', createdAt: order.createdAt || order.date || '',
+      discountAmount: order.discountAmount || 0,
+      deliveryFee: order.deliveryFee ?? order.shippingFee ?? 0,
+      shippingFee: order.shippingFee ?? order.deliveryFee ?? 0,
+      grandTotal: order.grandTotal ?? order.total ?? 0,
+      subtotal: order.subtotal || 0,
+      isPrepaidShipping: Boolean(order.isPrepaidShipping),
+      prepaidShipping: order.prepaidShipping || 0, codDueAmount: order.codDueAmount || 0,
+      items: (Array.isArray(order.items) ? order.items : []).map(i => ({
+        name: i.name || '', size: i.size || '', color: i.color || '',
+        qty: Number(i.qty) || 1, price: Number(i.price || i.unitPrice) || 0
+      })),
+      savedAt: new Date().toISOString()
+    };
+  }
+  function rememberMyOrder(order, phoneOverride) {
+    if (!order || !(order.trackingCode || order._trackingDocId || order.id || order.orderId)) return;
+    const snap = myOrderSnapshot(order, phoneOverride);
+    const existing = loadMyOrders().find(o =>
+      (snap.trackingCode && o.trackingCode === snap.trackingCode) ||
+      (snap.id && String(o.id) === snap.id));
+    if (existing && existing.savedAt) snap.savedAt = existing.savedAt;
+    const list = loadMyOrders().filter(o =>
+      !(snap.trackingCode && o.trackingCode === snap.trackingCode) &&
+      !(snap.id && String(o.id) === snap.id));
+    list.unshift(snap);
+    saveMyOrders(list);
+    if (snap.customerName || snap.phone1) {
+      const prev = state.customerProfile || {};
+      saveCustomerProfile({
+        name: snap.customerName || prev.name || '',
+        phone1: snap.phone1 || prev.phone1 || '',
+        phone2: order.phone2 || prev.phone2 || '',
+        address: order.address || prev.address || '',
+        govId: prev.govId || '', city: snap.city || prev.city || '',
+        paymentMethod: order.paymentMethod || prev.paymentMethod || '',
+        customerId: order.customerId || prev.customerId || '',
+        customerSecret: prev.customerSecret || ''
+      });
+    }
   }
 
   function handleSort(val) {
@@ -2991,11 +3067,136 @@
       return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
     } catch (_) { return ''; }
   }
+  async function sha256Hex(raw) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(raw || '')));
+    return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function generateCustomerSecret() {
+    const bytes = new Uint8Array(24);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  // سجل العميل الأصلي على السيرفر: shops/{shopId}/customers/{customerId}
+  // customerId مش رقم التليفون؛ هو بصمة سرية ما تتخمنش، فمفيش حد يفتح
+  // طلبات غيره برقم تليفون بس. الرقم نفسه محفوظ جوه السجل للوحة التحكم.
+  async function attachCustomerIdentity(orderPayload) {
+    loadCustomerProfile();
+    const prof = state.customerProfile || {};
+    const phoneKey = normalizePhoneDigits(orderPayload.phone1);
+    let customerId = '';
+    let customerSecret = '';
+    if (prof.customerId && normalizePhoneDigits(prof.phone1) === phoneKey) {
+      customerId = prof.customerId;
+      customerSecret = prof.customerSecret || '';
+    } else {
+      customerSecret = generateCustomerSecret();
+      customerId = await sha256Hex(`${state.shopId}|${phoneKey}|${customerSecret}`);
+    }
+    orderPayload.customerId = customerId;
+    orderPayload.customerPhoneKey = phoneKey;
+    saveCustomerProfile({
+      ...prof,
+      name: orderPayload.customerName || prof.name || '',
+      phone1: orderPayload.phone1 || prof.phone1 || '',
+      phone2: orderPayload.phone2 || prof.phone2 || '',
+      address: orderPayload.address || prof.address || '',
+      city: orderPayload.city || prof.city || '',
+      paymentMethod: orderPayload.paymentMethod || prof.paymentMethod || '',
+      customerId, customerSecret
+    });
+    return customerId;
+  }
+  async function upsertCustomerOnServer(db, orderPayload) {
+    if (!db || !orderPayload.customerId) return;
+    const ref = db.collection('customers').doc(orderPayload.customerId);
+    const nowIso = new Date().toISOString();
+    const orderRef = {
+      orderId: String(orderPayload.id || ''),
+      orderNumber: orderPayload.orderNumber || orderPayload.id || '',
+      trackingCode: orderPayload.trackingCode || '',
+      date: orderPayload.date || orderPayload.createdAt || nowIso,
+      grandTotal: Number(orderPayload.grandTotal ?? orderPayload.total ?? 0) || 0,
+      status: orderPayload.status || 'new'
+    };
+    const apply = (existing) => {
+      const old = existing || {};
+      const refs = Array.isArray(old.orderRefs) ? old.orderRefs : [];
+      const already = refs.some(r => String(r.orderId) === orderRef.orderId || (orderRef.trackingCode && r.trackingCode === orderRef.trackingCode));
+      const nextRefs = already
+        ? refs.map(r => (String(r.orderId) === orderRef.orderId ? { ...r, ...orderRef } : r))
+        : [orderRef, ...refs].slice(0, 200);
+      return {
+        shop_id: state.shopId,
+        customerId: orderPayload.customerId,
+        name: orderPayload.customerName || old.name || '',
+        phone1: orderPayload.phone1 || old.phone1 || '',
+        phoneKey: normalizePhoneDigits(orderPayload.phone1 || old.phone1),
+        phone2: orderPayload.phone2 || old.phone2 || '',
+        address: orderPayload.address || old.address || '',
+        city: orderPayload.city || old.city || '',
+        paymentMethod: orderPayload.paymentMethod || old.paymentMethod || '',
+        firstOrderAt: old.firstOrderAt || orderRef.date,
+        lastOrderAt: orderRef.date,
+        lastOrderId: orderRef.orderId,
+        lastTrackingCode: orderRef.trackingCode,
+        ordersCount: already ? Math.max(Number(old.ordersCount) || 0, nextRefs.length) : (Number(old.ordersCount) || 0) + 1,
+        totalSpend: already ? (Number(old.totalSpend) || 0) : (Number(old.totalSpend) || 0) + orderRef.grandTotal,
+        orderRefs: nextRefs,
+        updatedAt: nowIso
+      };
+    };
+    const rawFs = (window.firebase && typeof window.firebase.firestore === 'function') ? window.firebase.firestore() : null;
+    if (rawFs && typeof rawFs.runTransaction === 'function') {
+      await rawFs.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        tx.set(ref, apply(snap.exists ? (snap.data() || {}) : null), { merge: true });
+      });
+    } else {
+      const snap = await ref.get();
+      await ref.set(apply(snap.exists ? (snap.data() || {}) : null), { merge: true });
+    }
+  }
+  // استرجاع «طلباتي» من السيرفر بعد مسح البيانات/تغيير الجهاز:
+  // لازم كود تتبع سري واحد + رقم الموبايل، ومنه نوصل لسجل العميل وكل طلباته.
+  async function restoreCustomerFromServer(db, customerId, phone) {
+    if (!db || !/^[a-f0-9]{64}$/.test(String(customerId || ''))) return null;
+    const snap = await db.collection('customers').doc(customerId).get();
+    if (!snap.exists) return null;
+    const cust = snap.data() || {};
+    if (normalizePhoneDigits(cust.phone1 || cust.phoneKey) !== normalizePhoneDigits(phone)) return null;
+    const prev = state.customerProfile || {};
+    saveCustomerProfile({
+      ...prev,
+      name: cust.name || prev.name || '', phone1: cust.phone1 || phone || '',
+      phone2: cust.phone2 || prev.phone2 || '', address: cust.address || prev.address || '',
+      city: cust.city || prev.city || '', paymentMethod: cust.paymentMethod || prev.paymentMethod || '',
+      customerId, customerSecret: prev.customerSecret || ''
+    });
+    const refs = Array.isArray(cust.orderRefs) ? cust.orderRefs : [];
+    const restored = [];
+    for (const ref of refs.slice(0, 50)) {
+      if (!ref.trackingCode) continue;
+      try {
+        const tDoc = await db.collection('order_tracking').doc(ref.trackingCode).get();
+        if (!tDoc.exists) continue;
+        const data = tDoc.data() || {};
+        const hash = await trackingPhoneHash(ref.trackingCode, phone);
+        if (!hash || data.phoneHash !== hash) continue;
+        const order = { ...data, id: data.orderId || ref.orderId, trackingCode: ref.trackingCode, customerId };
+        rememberMyOrder(order, phone);
+        restored.push(order);
+      } catch (_) { }
+    }
+    return { customer: cust, orders: restored };
+  }
+
   async function saveTrackingDoc(db, orderPayload) {
     if (!db || !orderPayload.trackingCode) return;
     const doc = {
       orderId: String(orderPayload.id), orderNumber: orderPayload.orderNumber || orderPayload.id,
       trackingCode: orderPayload.trackingCode,
+      customerId: orderPayload.customerId || '',
       phoneHash: await trackingPhoneHash(orderPayload.trackingCode, orderPayload.phone1),
       customerName: orderPayload.customerName || '', city: orderPayload.city || '',
       status: orderPayload.status || 'new', cancelRequestStatus: orderPayload.cancelRequestStatus || '',
@@ -3045,6 +3246,7 @@
 
     const db = typeof getBayanDb === 'function' ? getBayanDb() : null;
     if (!db) throw new Error('تعذر الاتصال بقاعدة البيانات السحابية');
+    await attachCustomerIdentity(orderPayload);
 
     const rawFs = (window.firebase && typeof window.firebase.firestore === 'function') ? window.firebase.firestore() : null;
     const todayISO = new Date().toISOString().slice(0, 10);
@@ -3180,6 +3382,13 @@
       try { await new Promise(r => setTimeout(r, 1200)); await saveTrackingDoc(db, orderPayload); }
       catch (e2) { console.warn('tracking doc retry failed; admin backfill will create it', e2); }
     }
+    // سجل العميل وطلباته على السيرفر هو الأصل؛ الجهاز نسخة سريعة بس.
+    try { await upsertCustomerOnServer(db, orderPayload); } catch (e) {
+      console.warn('customer server record, retrying once', e);
+      try { await new Promise(r => setTimeout(r, 1200)); await upsertCustomerOnServer(db, orderPayload); }
+      catch (e2) { console.warn('customer server record failed; admin backfill from orders will rebuild it', e2); }
+    }
+    rememberMyOrder(orderPayload);
     // إشعار تليجرام فوري للتاجر إن كان مفعّلاً في الإعدادات
     if (state.settings.tgBotToken && state.settings.tgChatId) {
       const text = `🛒 طلب أونلاين جديد (${orderPayload.id})\n👤 العميل: ${orderPayload.customerName}\n📞 الهاتف: ${orderPayload.phone1}\n📍 المنطقة: ${orderPayload.city}\n💰 الإجمالي: ${orderPayload.grandTotal} ج.م`;
@@ -3285,7 +3494,7 @@
     if (btn) btn.disabled = true;
 
     try {
-      saveCustomerProfile({ name, phone1, phone2, address, govId: document.getElementById('qo-gov').value });
+      saveCustomerProfile({ name, phone1, phone2, address, govId: document.getElementById('qo-gov').value, city: calc.govName, paymentMethod });
       await saveOrderToFirestore(order);
       if (window.BayanAbandonedCartTracker && typeof window.BayanAbandonedCartTracker.markOrderCompleted === 'function') {
         await window.BayanAbandonedCartTracker.markOrderCompleted(order);
@@ -3871,7 +4080,7 @@
     if (btn) btn.disabled = true;
 
     try {
-      saveCustomerProfile({ name, phone1, phone2, address, govId: document.getElementById('cc-gov').value });
+      saveCustomerProfile({ name, phone1, phone2, address, govId: document.getElementById('cc-gov').value, city: calc.govName, paymentMethod });
       await saveOrderToFirestore(order);
       if (window.BayanAbandonedCartTracker && typeof window.BayanAbandonedCartTracker.markOrderCompleted === 'function') {
         await window.BayanAbandonedCartTracker.markOrderCompleted(order);
@@ -3950,11 +4159,77 @@
     document.getElementById('order-success-modal').classList.add('hidden');
   }
 
+  let _trackUnsubscribe = null;
+  let _myOrdersUnsubscribes = [];
+  function stopMyOrdersListeners() {
+    _myOrdersUnsubscribes.forEach(fn => { try { fn(); } catch (_) { } });
+    _myOrdersUnsubscribes = [];
+  }
   function openTrackOrderModal() {
     document.getElementById('track-order-modal').classList.remove('hidden');
+    renderMyOrders();
   }
-
-  let _trackUnsubscribe = null;
+  function renderMyOrders() {
+    const area = document.getElementById('my-orders-area');
+    const profileBox = document.getElementById('my-orders-profile');
+    const fallback = document.getElementById('track-fallback-details');
+    const phoneInput = document.getElementById('track-phone-input');
+    if (!area) return;
+    loadCustomerProfile();
+    const prof = state.customerProfile || {};
+    if (phoneInput && prof.phone1 && !phoneInput.value) phoneInput.value = prof.phone1;
+    if (profileBox) {
+      if (prof.name || prof.phone1) {
+        profileBox.classList.remove('hidden');
+        profileBox.innerHTML = `<div class="font-black text-slate-950">أهلاً ${escapeHTML(prof.name || 'بيك')} 👋</div>
+          <div class="text-xs font-bold text-slate-600 mt-0.5">${escapeHTML(prof.phone1 || '')}${prof.city ? ' • ' + escapeHTML(prof.city) : ''} — بياناتك وطلباتك محفوظة على السيرفر وتتملى لوحدها في أي طلب جديد</div>`;
+      } else profileBox.classList.add('hidden');
+    }
+    const saved = loadMyOrders().sort((a, b) =>
+      String(b.date || b.createdAt || b.savedAt || '').localeCompare(String(a.date || a.createdAt || a.savedAt || '')));
+    stopMyOrdersListeners();
+    if (!saved.length) {
+      area.innerHTML = `<div class="text-center py-8 bg-slate-50 rounded-2xl border border-slate-200">
+        <div class="text-3xl mb-2">🧾</div>
+        <div class="font-extrabold text-sm text-slate-800">لسه مفيش طلبات ظاهرة هنا</div>
+        <div class="text-xs text-slate-500 mt-1">أول ما تعمل طلب هيتحفظ على السيرفر ويظهر هنا بحالته، ولو غيّرت الجهاز استرجعه مرة واحدة بكود تتبع ورقم موبايلك</div>
+      </div>`;
+      if (fallback) fallback.open = true;
+      return;
+    }
+    if (fallback) fallback.open = false;
+    // العرض فوري من المحفوظ على الجهاز، وبعدين الحالة تتحدث لحظياً
+    area.innerHTML = renderOrderCards(saved.map(o => ({ ...o, _trackingDocId: o.trackingCode || '' })));
+    const db = typeof getBayanDb === 'function' ? getBayanDb() : null;
+    if (!db) return;
+    saved.filter(o => o.trackingCode).forEach(savedOrder => {
+      const unsub = db.collection('order_tracking').doc(savedOrder.trackingCode).onSnapshot(async snap => {
+        if (!snap.exists) return; // مستند التتبع لسه بيتعوض من اللوحة: نفضل على المحفوظ
+        const data = snap.data() || {};
+        // تأكد إن الكود ده مربوط برقم الزبون المحفوظ قبل ما نعرض أي تحديث
+        const hash = await trackingPhoneHash(savedOrder.trackingCode, savedOrder.phone1 || prof.phone1 || '');
+        if (!hash || data.phoneHash !== hash) return;
+        const before = JSON.stringify(loadMyOrders().find(o => o.trackingCode === savedOrder.trackingCode) || {});
+        rememberMyOrder({ ...data, id: data.orderId || savedOrder.id, trackingCode: savedOrder.trackingCode }, savedOrder.phone1);
+        const after = JSON.stringify(loadMyOrders().find(o => o.trackingCode === savedOrder.trackingCode) || {});
+        const modal = document.getElementById('track-order-modal');
+        if (before !== after && modal && !modal.classList.contains('hidden')) {
+          const fresh = loadMyOrders().sort((a, b) =>
+            String(b.date || b.createdAt || b.savedAt || '').localeCompare(String(a.date || a.createdAt || a.savedAt || '')));
+          area.innerHTML = renderOrderCards(fresh.map(o => ({ ...o, _trackingDocId: o.trackingCode || '' })));
+        }
+      }, () => { });
+      _myOrdersUnsubscribes.push(unsub);
+    });
+    // الأصل على السيرفر: حدّث ملف العميل وكل طلباته منه، والجهاز عرض سريع بس.
+    if (prof.customerId && prof.phone1 && window._myOrdersServerRefreshKey !== prof.customerId + '|' + saved.length) {
+      window._myOrdersServerRefreshKey = prof.customerId + '|' + saved.length;
+      restoreCustomerFromServer(db, prof.customerId, prof.phone1).then(res => {
+        const modal = document.getElementById('track-order-modal');
+        if (res && modal && !modal.classList.contains('hidden')) renderMyOrders();
+      }).catch(() => { });
+    }
+  }
   async function requestOrderCancellation(orderId, trackingCode) {
     if (!orderId) return;
     if (!confirm(`هل تريد إرسال طلب إلغاء للطلب #${orderId}؟\nسيصل الطلب للمحل للمراجعة، ولن يُلغى الطلب إلا بعد موافقة المحل.`)) return;
@@ -3967,8 +4242,11 @@
         try { await db.collection('order_tracking').doc(trackingCode).update(upd); } catch (_) { }
       }
       showToast('✅ وصل طلب الإلغاء للمحل، وسيتم مراجعته');
-      const form = document.querySelector('#track-order-modal form');
-      if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+      if (loadMyOrders().length) renderMyOrders();
+      else {
+        const form = document.querySelector('#track-order-modal form');
+        if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+      }
     } catch (err) {
       showToast('تعذر إرسال طلب الإلغاء حالياً، تواصل مع المحل واتساب', 'error');
     }
@@ -3977,85 +4255,20 @@
   async function cancelAndDeleteCustomerOrder(orderId) { return requestOrderCancellation(orderId, ''); }
 
   function closeTrackOrderModal() {
+    stopMyOrdersListeners();
     if (_trackUnsubscribe) { try { _trackUnsubscribe(); } catch (_) { } _trackUnsubscribe = null; }
     document.getElementById('track-order-modal').classList.add('hidden');
   }
 
-  async function searchTrackOrder(e) {
-    e.preventDefault();
-    const q = document.getElementById('track-query-input').value.trim();
-    const phoneEl = document.getElementById('track-phone-input');
-    const phone = phoneEl ? phoneEl.value.trim() : '';
-    const area = document.getElementById('track-results-area');
-    if (!q || !phone) return;
-
-    area.innerHTML = '<div class="text-center py-6 text-xs text-slate-500 font-bold"><i class="fa-solid fa-spinner fa-spin ml-1"></i>جاري البحث عن طلبك...</div>';
-
-    try {
-      const db = typeof getBayanDb === 'function' ? getBayanDb() : null;
-      if (!db) throw new Error('offline');
-
-      const foundMap = new Map();
-      const qClean = q.replace(/^#/, '').trim();
-      const qUpper = qClean.toUpperCase();
-
-      const entered = normalizePhoneDigits(phone);
-      // 1) كود التتبع السري أولاً (جلب مستند واحد بالكود، من غير قائمة)
-      if (/^TRK-?[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(qUpper)) {
-        const code = qUpper.includes('-') ? qUpper : `TRK-${qUpper.slice(3, 7)}-${qUpper.slice(7)}`;
-        try {
-          const tDoc = await db.collection('order_tracking').doc(code).get();
-          if (tDoc.exists) {
-            const data = tDoc.data() || {};
-            const hash = await trackingPhoneHash(code, phone);
-            if (entered && hash && data.phoneHash === hash) {
-              foundMap.set(data.orderId || tDoc.id, { id: data.orderId || tDoc.id, ...data, _trackingDocId: tDoc.id });
-            }
-          }
-        } catch (trackErr) {
-          // مستند التتبع غير موجود/غير متاح: نكمل من غير ما البحث كله يقع
-          console.warn('tracking lookup', trackErr);
-        }
-      }
-      // 2) رقم الطلب مع الموبايل (للطلبات القديمة بدون كود)
-      // قراءة الطلبات مباشرة ممنوعة للزائر في قواعد الأمان، فرفضها هنا
-      // معناه «لا توجد نتيجة» وليس عطلاً في الخادم.
-      if (!foundMap.size && !/^TRK-/.test(qUpper)) {
-        try {
-          const byIdDoc = await db.collection('orders').doc(qUpper).get();
-          if (byIdDoc.exists) {
-            const data = byIdDoc.data() || {};
-            if (entered && (normalizePhoneDigits(data.phone1) === entered || normalizePhoneDigits(data.phone2) === entered)) {
-              foundMap.set(byIdDoc.id, { id: byIdDoc.id, ...data });
-            }
-          }
-        } catch (orderErr) {
-          if (!orderErr || orderErr.code !== 'permission-denied') throw orderErr;
-        }
-      }
-
-      const matches = Array.from(foundMap.values()).sort((a, b) =>
-        String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))
-      );
-
-      if (!matches.length) {
-        area.innerHTML = `
-          <div class="text-center py-8 bg-slate-50 rounded-2xl border border-slate-200">
-            <i class="fa-solid fa-circle-xmark text-3xl text-rose-400 mb-2"></i>
-            <div class="font-extrabold text-sm text-slate-800">لم يتم العثور على طلبات مطابقة</div>
-            <div class="text-xs text-slate-500 mt-1">تأكد من رقم الطلب ورقم الموبايل المسجل وحاول مرة أخرى</div>
-          </div>`;
-        return;
-      }
-
-      const steps = [
+  function renderOrderCards(matches) {
+    const steps = [
         { label: 'تم الاستلام', icon: 'fa-clipboard-check' },
         { label: 'قيد التجهيز', icon: 'fa-box-open' },
         { label: 'تم الشحن', icon: 'fa-truck-fast' },
         { label: 'تم التسليم', icon: 'fa-circle-check' }
       ];
 
-      area.innerHTML = `<div class="space-y-3 max-h-[60vh] overflow-y-auto pl-1">` + matches.map(ord => {
+    return `<div class="space-y-3 pl-1">` + matches.map(ord => {
         const st = STATUS_MAP[ord.status] || STATUS_MAP.new;
         const items = Array.isArray(ord.items) ? ord.items : [];
         const totalPieces = items.reduce((s, x) => s + (Number(x.qty) || 1), 0);
@@ -4155,6 +4368,89 @@
             </div>
           </details>`;
       }).join('') + `</div>`;
+  }
+
+  async function searchTrackOrder(e) {
+    e.preventDefault();
+    const q = document.getElementById('track-query-input').value.trim();
+    const phoneEl = document.getElementById('track-phone-input');
+    const phone = phoneEl ? phoneEl.value.trim() : '';
+    const area = document.getElementById('track-results-area');
+    if (!q || !phone) return;
+
+    area.innerHTML = '<div class="text-center py-6 text-xs text-slate-500 font-bold"><i class="fa-solid fa-spinner fa-spin ml-1"></i>جاري البحث عن طلبك...</div>';
+
+    try {
+      const db = typeof getBayanDb === 'function' ? getBayanDb() : null;
+      if (!db) throw new Error('offline');
+
+      const foundMap = new Map();
+      const qClean = q.replace(/^#/, '').trim();
+      const qUpper = qClean.toUpperCase();
+
+      const entered = normalizePhoneDigits(phone);
+      // 1) كود التتبع السري أولاً (جلب مستند واحد بالكود، من غير قائمة)
+      if (/^TRK-?[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(qUpper)) {
+        const code = qUpper.includes('-') ? qUpper : `TRK-${qUpper.slice(3, 7)}-${qUpper.slice(7)}`;
+        try {
+          const tDoc = await db.collection('order_tracking').doc(code).get();
+          if (tDoc.exists) {
+            const data = tDoc.data() || {};
+            const hash = await trackingPhoneHash(code, phone);
+            if (entered && hash && data.phoneHash === hash) {
+              foundMap.set(data.orderId || tDoc.id, { id: data.orderId || tDoc.id, ...data, _trackingDocId: tDoc.id });
+            }
+          }
+        } catch (trackErr) {
+          // مستند التتبع غير موجود/غير متاح: نكمل من غير ما البحث كله يقع
+          console.warn('tracking lookup', trackErr);
+        }
+      }
+      // 2) رقم الطلب مع الموبايل (للطلبات القديمة بدون كود)
+      // قراءة الطلبات مباشرة ممنوعة للزائر في قواعد الأمان، فرفضها هنا
+      // معناه «لا توجد نتيجة» وليس عطلاً في الخادم.
+      if (!foundMap.size && !/^TRK-/.test(qUpper)) {
+        try {
+          const byIdDoc = await db.collection('orders').doc(qUpper).get();
+          if (byIdDoc.exists) {
+            const data = byIdDoc.data() || {};
+            if (entered && (normalizePhoneDigits(data.phone1) === entered || normalizePhoneDigits(data.phone2) === entered)) {
+              foundMap.set(byIdDoc.id, { id: byIdDoc.id, ...data });
+            }
+          }
+        } catch (orderErr) {
+          if (!orderErr || orderErr.code !== 'permission-denied') throw orderErr;
+        }
+      }
+
+      const matches = Array.from(foundMap.values()).sort((a, b) =>
+        String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))
+      );
+
+      if (!matches.length) {
+        area.innerHTML = `
+          <div class="text-center py-8 bg-slate-50 rounded-2xl border border-slate-200">
+            <i class="fa-solid fa-circle-xmark text-3xl text-rose-400 mb-2"></i>
+            <div class="font-extrabold text-sm text-slate-800">لم يتم العثور على طلبات مطابقة</div>
+            <div class="text-xs text-slate-500 mt-1">تأكد من رقم الطلب ورقم الموبايل المسجل وحاول مرة أخرى</div>
+          </div>`;
+        return;
+      }
+
+      // كود تتبع واحد + الرقم يسترجع سجل العميل كله من السيرفر بعد مسح البيانات.
+      const linkedCustomerId = (matches.find(m => m.customerId) || {}).customerId || '';
+      if (linkedCustomerId) {
+        const restored = await restoreCustomerFromServer(db, linkedCustomerId, phone);
+        if (restored && restored.orders.length) {
+          const byCode = new Map(matches.map(m => [m.trackingCode || m._trackingDocId || String(m.id), m]));
+          restored.orders.forEach(o => byCode.set(o.trackingCode || String(o.id), { ...o, _trackingDocId: o.trackingCode || '' }));
+          matches.length = 0;
+          matches.push(...Array.from(byCode.values()).sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))));
+        }
+      }
+      matches.forEach(m => rememberMyOrder(m, phone));
+      area.innerHTML = renderOrderCards(matches);
+      renderMyOrders();
       // تحديث حي: أي تغيير حالة من اللوحة يسمع على طول
       if (_trackUnsubscribe) { try { _trackUnsubscribe(); } catch (_) { } _trackUnsubscribe = null; }
       const liveOrd = matches[0];
